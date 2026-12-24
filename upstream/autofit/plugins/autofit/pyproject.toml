@@ -1,0 +1,68 @@
+[build-system]
+requires = ["uv_build>=0.11.15"]
+build-backend = "uv_build"
+
+[project]
+name = "autofit"
+version = "0.1.3"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+description = "Autofit by Prior Labs: an agent that builds strong tabular prediction models on top of TabPFN"
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+authors = [{ name = "Prior Labs" }]
+keywords = ["tabpfn", "tabular", "automl", "feature engineering", "claude code", "agent"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Developers",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "cloudpickle>=3.0",
+    "httpx>=0.28",
+    "numpy>=1.26",
+    "pandas>=2.0",
+    "pydantic>=2.0",
+    "scikit-learn>=1.3",
+    # `sagemaker`: boto3, for a TabPFN endpoint on AWS SageMaker.
+    "tabpfn-client[sagemaker]==0.11.5",
+    "mcp>=2.3,<3",
+    # Imported by the agent's experiments, not by Autofit itself.
+    "kditransform>=1.2.0",
+]
+
+[project.urls]
+Homepage = "https://priorlabs.ai"
+Repository = "https://github.com/PriorLabs/autofit"
+Issues = "https://github.com/PriorLabs/autofit/issues"
+Documentation = "https://docs.priorlabs.ai/autofit"
+TabPFN = "https://docs.priorlabs.ai"
+
+[project.scripts]
+autofit = "autofit.session.cli:main"
+autofit-mcp = "autofit.session.mcp_server:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+    "pytest-timeout>=2.4",
+    "pytest-xdist>=3.8",
+    # The Ruff version must be the same as in ruff.toml at the repository root.
+    "ruff==0.15.13",
+]
+zizmor = [
+    "zizmor>=1.33.1",
+]
+
+[tool.uv]
+required-version = ">=0.11"
+exclude-newer = "2 days"
+# The first PyPI release with row weights, younger than the cutoff above.
+exclude-newer-package = { tabpfn-client = false }

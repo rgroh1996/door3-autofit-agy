@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Autofit Studio</title>
+  <style>
+    :root {
+      --ink: #18181b;
+      --muted: #52525b;
+      --line: #e4e4e7;
+      --bg: #fafafa;
+      --sunken: #f4f4f5;
+      --accent: #2563eb;
+      --ok: #15803d;
+      --warn: #b45309;
+      --crit: #b91c1c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 13.5px;
+      line-height: 1.45;
+    }
+    code, pre, .mono {
+      font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+    }
+    header {
+      background: #18181b;
+      color: #fafafa;
+      padding: 11px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 20px;
+      border-bottom: 1px solid #27272a;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .tag {
+      font-size: 11px;
+      font-weight: 500;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: #27272a;
+      color: #d4d4d8;
+      border: 1px solid #3f3f46;
+    }
+    .status-text {
+      font-size: 12px;
+      color: #a1a1aa;
+    }
+    .tabs {
+      display: flex;
+      gap: 4px;
+      background: #fff;
+      border-bottom: 1px solid var(--line);
+      padding: 0 24px;
+    }
+    .tab {
+      padding: 10px 14px;
+      cursor: pointer;
+      font-weight: 500;
+      color: var(--muted);
+      border-bottom: 2px solid transparent;
+      background: none;
+      border-top: none;
+      border-left: none;
+      border-right: none;
+      font-size: 13px;
+    }
+    .tab.active {
+      color: var(--ink);
+      font-weight: 600;
+      border-bottom-color: var(--ink);
+    }
+    main {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 18px 24px 40px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 18px;
+    }
+    @media (max-width: 960px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 14px 16px;
+    }
+    .card h2, .card h3 {
+      margin: 0 0 8px;
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .eyebrow {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .kpi-band {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .kpi {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 12px 14px;
+    }
+    .kpi .val {
+      font-size: 23px;
+      font-weight: 650;
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi .sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .session-item {
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      padding: 9px 11px;
+      margin-bottom: 8px;
+      cursor: pointer;
+    }
+    .session-item:hover, .session-item.active {
+      border-color: #71717a;
+      background: var(--sunken);
+    }
+    .vendor-pill {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 1px 7px;
+      border-radius: 4px;
+    }
+    .vendor-Gemini { background: #ecfdf5; color: #166534; border: 1px solid #bbf7d0; }
+    .vendor-Codex { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+    .vendor-Claude { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+    button.btn {
+      background: var(--ink);
+      color: #fff;
+      border: 1px solid var(--ink);
+      border-radius: 5px;
+      padding: 6px 12px;
+      font-weight: 500;
+      cursor: pointer;
+      font-size: 12.5px;
+    }
+    button.btn.secondary {
+      background: #fff;
+      color: var(--ink);
+      border-color: #d4d4d8;
+    }
+    button.btn.primary-blue {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 7px 9px;
+      border: 1px solid #d4d4d8;
+      border-radius: 5px;
+      font-size: 12.5px;
+      font-family: inherit;
+      margin-bottom: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    th {
+      text-align: left;
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+      padding: 6px 8px;
+      border-bottom: 1px solid #d4d4d8;
+    }
+    td {
+      padding: 7px 8px;
+      border-bottom: 1px solid #f4f4f5;
+    }
+    .diff-box {
+      background: #f8fafc;
+      color: #1e293b;
+      border: 1px solid #e2e8f0;
+      border-radius: 5px;
+      padding: 10px 12px;
+      overflow-x: auto;
+      font-size: 11.5px;
+      max-height: 215px;
+      line-height: 1.45;
+    }
+    .diff-add { background: #dcfce7; color: #14532d; display: block; padding: 0 4px; }
+    .diff-del { background: #fee2e2; color: #7f1d1d; display: block; padding: 0 4px; }
+    .diff-hunk { color: #1d4ed8; font-weight: 600; display: block; margin-top: 2px; }
+    .alert-CRITICAL { border-left: 3px solid var(--crit); background: #fef2f2; padding: 9px 12px; margin-bottom: 8px; border-radius: 4px; }
+    .alert-WARNING { border-left: 3px solid var(--warn); background: #fffbeb; padding: 9px 12px; margin-bottom: 8px; border-radius: 4px; }
+    .alert-NONE { border-left: 3px solid var(--ok); background: #f0fdf4; padding: 9px 12px; margin-bottom: 8px; border-radius: 4px; }
+    .risk-track {
+      height: 6px;
+      background: #e4e4e7;
+      border-radius: 3px;
+      overflow: hidden;
+      margin: 6px 0 4px;
+    }
+    .risk-fill { height: 100%; }
+    .corr-cell {
+      text-align: center;
+      padding: 5px 4px;
+      border-radius: 3px;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="mono">autofit-studio</span>
+      <span class="tag">antigravity · codex · claude</span>
+      <span class="tag">standalone host</span>
+    </div>
+    <div id="deployBanner" class="mono status-text">
+      Checking session root...
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" onclick="switchTab('sessions', this)">Sessions &amp; Diffs</button>
+    <button class="tab" onclick="switchTab('council', this)">Cross-LLM Ensembling</button>
+    <button class="tab" onclick="switchTab('serving', this)">Serving (/decision &amp; /alerts)</button>
+    <button class="tab" onclick="switchTab('launch', this)">New Session</button>
+  </nav>
+
+  <main>
+    <!-- TAB 1: SESSIONS -->
+    <section id="tab-sessions">
+      <div class="grid">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <h2 style="margin:0;">Sessions</h2>
+            <button class="btn secondary" style="padding:4px 9px;font-size:11.5px;" onclick="refreshAll()">Refresh</button>
+          </div>
+          <div id="sessionList">Loading...</div>
+        </div>
+        <div>
+          <div class="kpi-band" id="sessionKpis"></div>
+          <div class="card" style="margin-bottom:12px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+              <h2 id="detailTitle" style="margin:0;" class="mono">Select a session</h2>
+              <div style="display:flex;gap:8px;">
+                <button class="btn primary-blue" onclick="deploySelectedSession()">Deploy to /decision</button>
+                <a id="reportLink" href="#" target="_blank" class="btn secondary" style="text-decoration:none;padding:6px 10px;border:1px solid #d4d4d8;border-radius:5px;color:var(--ink);font-size:12.5px;display:none;">HTML Report</a>
+              </div>
+            </div>
+            <div style="margin-top:10px;display:flex;gap:8px;">
+              <input id="steerInput" placeholder="Send steering note to running session (e.g. 'Add Carnaval working-day counts and 2-digit CEP prefixes')" style="margin:0;">
+              <button class="btn" style="white-space:nowrap;" onclick="sendSteer()">Send Steer</button>
+            </div>
+            <div id="approvalBox" class="hidden" style="margin-top:10px;padding:10px;background:#fefce8;border:1px solid #fde047;border-radius:5px;">
+              <strong>Experiment waiting for approval:</strong>
+              <div style="margin-top:6px;display:flex;gap:8px;">
+                <button class="btn" onclick="sendDecision('approve')">Approve</button>
+                <button class="btn secondary" onclick="sendDecision('skip')">Skip</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:12px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+              <h3 style="margin:0;">Experiments (click row to view unified diff)</h3>
+              <div id="sparkWrap" style="min-width:190px;text-align:right;"></div>
+            </div>
+            <table id="expTable">
+              <thead>
+                <tr><th>#</th><th>Experiment</th><th>Status</th><th>CV Score</th><th>Ensemble</th><th>Diff</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+
+          <div class="card">
+            <h3 id="diffHeader">Unified <code>train.py</code> Diff</h3>
+            <div class="diff-box mono" id="diffViewer">Select an experiment above to inspect script changes.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: COUNCIL -->
+    <section id="tab-council" class="hidden">
+      <div class="kpi-band" id="councilKpis"></div>
+      <div class="grid" style="grid-template-columns: 1fr 1.15fr;">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <h2 style="margin:0;">Greedy OOF Pooling Spaces</h2>
+            <button class="btn primary-blue" onclick="deployCouncil('rank')">Deploy Rank Ensemble</button>
+          </div>
+          <p style="color:var(--muted);margin:5px 0 10px;font-size:12.5px;">Compares linear probability averaging against logit and rank-percentile selection across sessions.</p>
+          <table id="councilPoolTable">
+            <thead><tr><th>Space</th><th>OOF ROC-AUC</th><th>OOF PR-AUC</th><th>OOF LogLoss</th><th>Weights</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h2 style="margin:0;">Pairwise OOF Spearman Rank Correlation</h2>
+          <p style="color:var(--muted);margin:5px 0 10px;font-size:12.5px;">Lower off-diagonal correlation indicates less redundant feature pipelines across coding agents.</p>
+          <div id="corrMatrixWrap"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: SERVING -->
+    <section id="tab-serving" class="hidden">
+      <div class="grid" style="grid-template-columns: 420px 1fr;">
+        <div class="card">
+          <h2>POST /decision</h2>
+          <p style="color:var(--muted);margin:4px 0 10px;font-size:12.5px;">Scores incoming rows with the deployed model and Mondrian split-conformal risk policy (alpha = 0.10).</p>
+          <label class="eyebrow">Request JSON</label>
+          <textarea id="predictPayload" rows="13" class="mono" style="font-size:11.5px;">[
+  {
+    "order_id": "live_ord_rj_express_01",
+    "customer_id": "cust_901",
+    "customer_unique_id": "u_901",
+    "order_purchase_timestamp": "2018-03-19 09:15:00",
+    "order_approved_at": "2018-03-19 09:30:00",
+    "order_estimated_delivery_date": "2018-03-24 00:00:00",
+    "customer_zip_code_prefix": "22041",
+    "customer_city": "rio de janeiro",
+    "customer_state": "RJ"
+  }
+]</textarea>
+          <button class="btn primary-blue" style="width:100%;" onclick="runLiveDecision()">Run /decision</button>
+          <div id="decisionOutput" style="margin-top:12px;"></div>
+        </div>
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <h2 style="margin:0;">Alert Log (GET /alerts)</h2>
+            <button class="btn secondary" style="padding:4px 9px;font-size:11.5px;" onclick="loadAlerts()">Refresh</button>
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">
+            Thresholds calibrated on OOF: <code>&lt; 0.1765</code> standard SLA · <code>0.1765–0.3765</code> buffer alert (R$6) · <code>&ge; 0.3765</code> express carrier (R$14 vs R$85 penalty)
+          </div>
+          <div id="alertsFeed">No alerts recorded.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: LAUNCH -->
+    <section id="tab-launch" class="hidden">
+      <div class="card" style="max-width:640px;">
+        <h2>Start Autofit Session</h2>
+        <label class="eyebrow">Agent &amp; Model</label>
+        <select id="startModel">
+          <option value="gemini-4-carbon">Antigravity CLI · gemini-4-carbon</option>
+          <option value="gemini-4-neon">Antigravity CLI · gemini-4-neon</option>
+          <option value="gemini-helium">Antigravity CLI · gemini-helium</option>
+          <option value="gpt-6-luna">OpenAI Codex · gpt-6-luna</option>
+          <option value="gpt-6.3-astra">OpenAI Codex · gpt-6.3-astra</option>
+          <option value="claude-opus-5-5">Claude Code · claude-opus-5-5</option>
+        </select>
+        <label class="eyebrow">Training CSV</label>
+        <input id="startData" placeholder="/path/to/train.csv">
+        <label class="eyebrow">Target Column</label>
+        <input id="startTarget" value="sla_breach">
+        <label class="eyebrow">Max Iterations</label>
+        <input id="startIter" type="number" value="5">
+        <label class="eyebrow">Context</label>
+        <textarea id="startContext" rows="4" placeholder="Task description..."></textarea>
+        <button class="btn" onclick="startSession()">Start Session</button>
+        <div id="startStatus" class="mono" style="margin-top:10px;font-size:12px;"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let currentSessionId = null;
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function formatDiffHtml(txt) {
+      if (!txt) return 'Baseline / no script changes.';
+      return txt.split('\n').slice(0, 30).map(line => {
+        const esc = escapeHtml(line);
+        if (line.startsWith('@@')) return `<span class="diff-hunk">${esc}</span>`;
+        if (line.startsWith('+') && !line.startsWith('+++')) return `<span class="diff-add">${esc}</span>`;
+        if (line.startsWith('-') && !line.startsWith('---')) return `<span class="diff-del">${esc}</span>`;
+        return `<span>${esc}</span>\n`;
+      }).join('');
+    }
+
+    function buildSparkline(exps) {
+      const pts = exps.filter(e => e.score != null).map(e => Number(e.score));
+      if (pts.length < 2) return '';
+      const w = 180, h = 32, pad = 4;
+      const lo = Math.min(...pts) - 0.01, hi = Math.max(...pts) + 0.01;
+      const coords = pts.map((v, i) => {
+        const x = pad + (i / (pts.length - 1)) * (w - 2 * pad);
+        const y = h - pad - ((v - lo) / Math.max(1e-6, hi - lo)) * (h - 2 * pad);
+        return [x, y];
+      });
+      const poly = coords.map(c => `${c[0].toFixed(1)},${c[1].toFixed(1)}`).join(' ');
+      const dots = coords.map((c, i) =>
+        `<circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="2.8" fill="${i === coords.length - 1 ? '#15803d' : '#3f3f46'}"/>`
+      ).join('');
+      return `<svg width="${w}" height="${h}" style="vertical-align:middle"><polyline fill="none" stroke="#52525b" stroke-width="1.5" points="${poly}"/>${dots}</svg>`;
+    }
+
+    function switchTab(name, btn) {
+      document.querySelectorAll('main > section').forEach(el => el.classList.add('hidden'));
+      document.getElementById('tab-' + name).classList.remove('hidden');
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      btn.classList.add('active');
+      if (name === 'council') loadCouncil();
+      if (name === 'serving') loadAlerts();
+    }
+
+    async function refreshAll() {
+      const h = await (await fetch('/api/health')).json();
+      const dep = h.deployed ? `deployed: ${h.deployed.name} (oof=${Number(h.deployed.oof_roc_auc).toFixed(4)})` : 'deployed: none';
+      document.getElementById('deployBanner').textContent = `${dep} | alerts: ${h.alerts_count}`;
+
+      const data = await (await fetch('/api/sessions')).json();
+      const list = document.getElementById('sessionList');
+      if (!data.sessions.length) {
+        list.innerHTML = '<div style="color:var(--muted)">No sessions found.</div>';
+        return;
+      }
+      if (!currentSessionId && data.sessions.length) {
+        currentSessionId = data.sessions[0].session_id;
+      }
+      list.innerHTML = data.sessions.map(s => {
+        const bScore = (s.best && s.best.score != null) ? s.best.score : s.best_score;
+        const sidEsc = escapeHtml(s.session_id);
+        const nameEsc = escapeHtml(s.name || s.session_id.slice(0, 8));
+        const vendorEsc = escapeHtml(s.agent_vendor || '');
+        const modelEsc = escapeHtml(s.agent_model || '');
+        return `
+        <div class="session-item ${s.session_id === currentSessionId ? 'active' : ''}" data-sid="${sidEsc}" onclick="selectSession('${sidEsc}')">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong class="mono" style="font-size:12.5px;">${nameEsc}</strong>
+            <span class="vendor-pill vendor-${vendorEsc}">${vendorEsc}</span>
+          </div>
+          <div style="font-size:11.8px;color:var(--muted);margin-top:2px;">
+            ${modelEsc} · ${escapeHtml(s.state || '')} · ${s.experiments_done || 0} exps
+          </div>
+          <div class="mono" style="font-size:11.8px;margin-top:2px;">
+            best: ${bScore != null ? Number(bScore).toFixed(4) : '—'}${s.cost_usd != null ? ' · $' + Number(s.cost_usd).toFixed(2) : ''}
+          </div>
+        </div>
+      `;}).join('');
+      if (currentSessionId) {
+        selectSession(currentSessionId);
+      }
+    }
+
+    async function selectSession(sid) {
+      currentSessionId = sid;
+      document.querySelectorAll('.session-item').forEach(el => {
+        el.classList.toggle('active', el.getAttribute('data-sid') === sid);
+      });
+      const d = await (await fetch(`/api/sessions/${encodeURIComponent(sid)}`)).json();
+      const st = d.status || {};
+      document.getElementById('detailTitle').textContent =
+        `${st.name || sid.slice(0, 8)} (${(st.setup || {}).model || ''} · ${st.state})`;
+      const rlink = document.getElementById('reportLink');
+      rlink.href = `/api/sessions/${encodeURIComponent(sid)}/report`;
+      rlink.style.display = (st.state === 'fitted' || st.state === 'stopped') ? 'inline-block' : 'none';
+
+      const base = st.baseline_score != null ? Number(st.baseline_score).toFixed(4) : '—';
+      const bestRaw = (st.best && st.best.score != null) ? st.best.score : st.best_score;
+      const bestName = escapeHtml((st.best && st.best.name) ? st.best.name : (st.best_experiment || ''));
+      const best = bestRaw != null ? Number(bestRaw).toFixed(4) : '—';
+      const ens = st.ensemble_score != null ? Number(st.ensemble_score).toFixed(4) : best;
+      document.getElementById('sessionKpis').innerHTML = `
+        <div class="kpi"><div class="eyebrow">Baseline CV</div><div class="val">${base}</div><div class="sub">${escapeHtml(st.metric || 'roc_auc')} (001_baseline)</div></div>
+        <div class="kpi"><div class="eyebrow">Best Single Pipeline</div><div class="val">${best}</div><div class="sub mono">${bestName}</div></div>
+        <div class="kpi"><div class="eyebrow">Session Ensemble</div><div class="val">${ens}</div><div class="sub">${st.experiments_done || 0} experiments</div></div>
+      `;
+
+      const waiting = (st.control || {}).waiting_experiment;
+      document.getElementById('approvalBox').classList.toggle('hidden', !waiting);
+
+      const exps = st.experiments || st.recent || [];
+      document.getElementById('sparkWrap').innerHTML = buildSparkline(exps);
+      document.querySelector('#expTable tbody').innerHTML = exps.map(e => {
+        const expRef = String(e.experiment || e.name || e.number || '');
+        const rawDesc = String(e.description || '');
+        const shortDesc = rawDesc.length > 115 ? rawDesc.slice(0, 115).trimEnd() + '…' : rawDesc;
+        const ensCell = e.ensemble_weight != null ? `w=${Number(e.ensemble_weight).toFixed(2)}` : '—';
+        return `
+        <tr style="cursor:pointer;" onclick="loadDiff('${escapeHtml(sid)}', '${escapeHtml(expRef)}')">
+          <td class="mono">${escapeHtml(e.number || '')}</td>
+          <td><code style="font-weight:600;">${escapeHtml(expRef)}</code><div style="font-size:11.5px;color:var(--muted);">${escapeHtml(shortDesc)}</div></td>
+          <td class="mono">${escapeHtml(e.status || 'success')}</td>
+          <td class="mono"><b>${e.score != null ? Number(e.score).toFixed(4) : '—'}</b></td>
+          <td class="mono">${ensCell}</td>
+          <td><button class="btn secondary" style="padding:2px 7px;font-size:11px;">Diff</button></td>
+        </tr>
+      `;}).join('');
+      const bestExpObj = [...exps].reverse().find(e => e.new_best && e.number !== 1) || exps.find(e => e.number && e.number > 1);
+      if (bestExpObj) {
+        loadDiff(sid, bestExpObj.experiment || bestExpObj.name || bestExpObj.number);
+      }
+    }
+
+    async function loadDiff(sid, exp) {
+      document.getElementById('diffHeader').innerHTML = `Unified <code>train.py</code> Diff · <code>${escapeHtml(exp)}</code>`;
+      const d = await (await fetch(`/api/sessions/${encodeURIComponent(sid)}/diff/${encodeURIComponent(exp)}`)).json();
+      const txt = (d.changes && typeof d.changes === 'object') ? (d.changes.diff || JSON.stringify(d.changes, null, 2)) : (d.changes || d.train_py);
+      document.getElementById('diffViewer').innerHTML = formatDiffHtml(txt);
+    }
+
+    async function sendSteer() {
+      const msg = document.getElementById('steerInput').value.trim();
+      if (!msg || !currentSessionId) return;
+      await fetch(`/api/sessions/${currentSessionId}/steer`, {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({message: msg})
+      });
+      document.getElementById('steerInput').value = '';
+      refreshAll();
+    }
+
+    async function sendDecision(action) {
+      if (!currentSessionId) return;
+      await fetch(`/api/sessions/${currentSessionId}/decide`, {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({action})
+      });
+      refreshAll();
+    }
+
+    async function deploySelectedSession() {
+      if (!currentSessionId) return;
+      const r = await fetch('/api/deploy', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({mode: 'session', session_id: currentSessionId})
+      });
+      const j = await r.json();
+      alert(r.ok ? `Deployed ${j.name} (OOF ROC-AUC ${j.oof_roc_auc})` : `Error: ${j.detail}`);
+      refreshAll();
+    }
+
+    async function deployCouncil(space) {
+      const r = await fetch('/api/deploy', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({mode: 'council', space})
+      });
+      const j = await r.json();
+      alert(r.ok ? `Deployed ${j.name} (OOF ROC-AUC ${j.oof_roc_auc})` : `Error: ${j.detail}`);
+      refreshAll();
+    }
+
+    function corrStyle(v, isDiag) {
+      if (isDiag) return 'background:#e4e4e7;color:#18181b;font-weight:600;';
+      if (v < 0.85) return 'background:#dcfce7;color:#14532d;font-weight:600;';
+      if (v < 0.94) return 'background:#eff6ff;color:#1e3a8a;';
+      return 'background:#fafafa;color:#52525b;';
+    }
+
+    async function loadCouncil() {
+      const d = await (await fetch('/api/council')).json();
+      let lc = d.live_council;
+      if (!lc && d.benchmark && d.benchmark.super_ensembles && d.benchmark.super_ensembles.steered_full_council) {
+        const bm = d.benchmark;
+        const pool = bm.super_ensembles.steered_full_council;
+        lc = {
+          members: Object.fromEntries(Object.entries(bm.sessions).map(([k, s]) => [k, {oof_roc_auc: s.final_oof_metrics.roc_auc}])),
+          super_ensembles: Object.fromEntries(['linear', 'logit', 'rank'].map(sp => [sp, {
+            oof_roc_auc: pool[sp].oof_metrics.roc_auc,
+            oof_pr_auc: pool[sp].oof_metrics.pr_auc,
+            oof_log_loss: pool[sp].oof_metrics.log_loss,
+            weights: pool[sp].weights
+          }])),
+          diversity: bm.diversity.cross_vendor
+        };
+      }
+      if (!lc) {
+        document.getElementById('councilKpis').innerHTML = '<div class="card">Need at least 2 fitted sessions on the same dataset.</div>';
+        return;
+      }
+      const bestSingle = Math.max(...Object.values(lc.members).map(m => m.oof_roc_auc));
+      const rankEns = lc.super_ensembles.rank.oof_roc_auc;
+      const linEns = lc.super_ensembles.linear.oof_roc_auc;
+      document.getElementById('councilKpis').innerHTML = `
+        <div class="kpi"><div class="eyebrow">Best Single Session</div><div class="val">${bestSingle.toFixed(4)}</div><div class="sub">4-fold OOF ROC-AUC</div></div>
+        <div class="kpi"><div class="eyebrow">Linear Greedy Blend</div><div class="val">${linEns.toFixed(4)}</div><div class="sub">+${((linEns - bestSingle)*100).toFixed(2)} pts vs best single</div></div>
+        <div class="kpi"><div class="eyebrow">Rank Greedy Blend</div><div class="val">${rankEns.toFixed(4)}</div><div class="sub">+${((rankEns - bestSingle)*100).toFixed(2)} pts vs best single</div></div>
+      `;
+      document.querySelector('#councilPoolTable tbody').innerHTML = ['linear', 'logit', 'rank'].map(sp => {
+        const p = lc.super_ensembles[sp];
+        const w = Object.entries(p.weights).map(([k, v]) => `${escapeHtml(k)}: ${v}`).join('<br>');
+        return `<tr><td class="mono"><b>${sp}</b></td><td class="mono"><b>${p.oof_roc_auc.toFixed(5)}</b></td><td class="mono">${p.oof_pr_auc.toFixed(5)}</td><td class="mono">${p.oof_log_loss.toFixed(5)}</td><td class="mono" style="font-size:11.5px;">${w}</td></tr>`;
+      }).join('');
+
+      const names = lc.diversity.names;
+      const shortLbl = n => escapeHtml(n.replace('_unsteered', '').replace('_steered_physics', '-phys').replace('_steered', '-TE'));
+      const mat = lc.diversity.rank_spearman || lc.diversity.logit_pearson || lc.diversity.residual_pearson;
+      let html = '<table><thead><tr><th>Session</th>' + names.map(n => `<th style="text-align:center;">${shortLbl(n)}</th>`).join('') + '</tr></thead><tbody>';
+      names.forEach((n, i) => {
+        html += `<tr><td style="font-size:12px;"><b>${shortLbl(n)}</b></td>` + mat[i].map((v, j) => `<td class="mono"><div class="corr-cell" style="${corrStyle(v, i===j)}">${v.toFixed(3)}</div></td>`).join('') + '</tr>';
+      });
+      html += '</tbody></table>';
+      document.getElementById('corrMatrixWrap').innerHTML = html;
+    }
+
+    function riskBarHtml(prob, sev) {
+      const pct = Math.min(100, Math.max(2, prob * 100));
+      const col = sev === 'CRITICAL' ? '#b91c1c' : (sev === 'WARNING' ? '#b45309' : '#15803d');
+      return `<div class="risk-track"><div class="risk-fill" style="width:${pct.toFixed(1)}%;background:${col};"></div></div>`;
+    }
+
+    async function runLiveDecision() {
+      const rows = JSON.parse(document.getElementById('predictPayload').value);
+      const r = await fetch('/decision', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({rows})
+      });
+      const j = await r.json();
+      if (!r.ok) {
+        document.getElementById('decisionOutput').innerHTML = `<div class="alert-CRITICAL">${escapeHtml(j.detail || 'Request failed')}</div>`;
+        return;
+      }
+      document.getElementById('decisionOutput').innerHTML = j.decisions.map(d => `
+        <div class="alert-${escapeHtml(d.alert_severity)}">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong class="mono">${escapeHtml(d.action)}</strong>
+            <span class="mono">p=${(d.breach_probability*100).toFixed(1)}% (P${d.risk_percentile})</span>
+          </div>
+          ${riskBarHtml(d.breach_probability, d.alert_severity)}
+          <div style="font-size:12px;margin-top:3px;">order <code>${escapeHtml(d.order_id)}</code> · conformal set (90%): <code>{${d.conformal_prediction_set.join(', ')}}</code> · E[penalty]: R$${Number(d.expected_unmitigated_cost_brl).toFixed(2)}</div>
+          <div style="font-size:11.8px;color:var(--muted);margin-top:2px;">${escapeHtml(d.rationale)}</div>
+        </div>
+      `).join('');
+      loadAlerts();
+      refreshAll();
+    }
+
+    async function loadAlerts() {
+      const j = await (await fetch('/alerts')).json();
+      const el = document.getElementById('alertsFeed');
+      if (!j.alerts.length) {
+        el.innerHTML = '<div style="color:var(--muted);">No alerts recorded.</div>';
+        return;
+      }
+      el.innerHTML = j.alerts.map(a => `
+        <div class="alert-${escapeHtml(a.alert_severity)}">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong class="mono">${escapeHtml(a.alert_severity)} · ${escapeHtml(a.action)}</strong>
+            <span class="mono" style="font-size:11.8px;">${escapeHtml(a.order_id)} (${(a.breach_probability*100).toFixed(1)}%)</span>
+          </div>
+          ${riskBarHtml(a.breach_probability, a.alert_severity)}
+          <div style="font-size:12px;margin-top:2px;">${escapeHtml(a.rationale)}</div>
+        </div>
+      `).join('');
+    }
+
+    async function startSession() {
+      const payload = {
+        agent_model: document.getElementById('startModel').value,
+        data_path: document.getElementById('startData').value,
+        target: document.getElementById('startTarget').value,
+        max_iterations: Number(document.getElementById('startIter').value),
+        context: document.getElementById('startContext').value || null
+      };
+      const r = await fetch('/api/sessions/start', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+      });
+      const j = await r.json();
+      document.getElementById('startStatus').textContent = r.ok ? `Started session ${j.session_id}` : `Error: ${j.detail}`;
+      refreshAll();
+    }
+
+    async function boot() {
+      await refreshAll();
+      const params = new URLSearchParams(window.location.search);
+      const tab = params.get('tab');
+      if (tab) {
+        const idx = {sessions: 0, council: 1, serving: 2, launch: 3}[tab];
+        const btns = document.querySelectorAll('.tab');
+        if (idx != null && btns[idx]) {
+          switchTab(tab, btns[idx]);
+        }
+      }
+      if (params.get('autodecide') === '1') {
+        await runLiveDecision();
+      }
+    }
+
+    boot();
+  </script>
+</body>
+</html>

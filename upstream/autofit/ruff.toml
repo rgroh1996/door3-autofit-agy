@@ -1,0 +1,25 @@
+# Ruff for the whole repository: the plugin (plugins/autofit), tests/ and qa/.
+# The version must be the same as in plugins/autofit/pyproject.toml.
+required-version = "==0.15.13"
+force-exclude = true
+line-length = 88
+target-version = "py311"
+# Where first-party imports (`autofit`, `tests`) come from, for import sorting.
+src = ["plugins/autofit/src", "."]
+
+[lint]
+select = ["ANN", "D", "E", "F", "I", "W"]
+ignore = ["ANN002", "ANN003", "ANN204", "ANN401"]
+
+[lint.pydocstyle]
+convention = "google"
+ignore-decorators = ["typing.override", "typing_extensions.override"]
+
+[lint.per-file-ignores]
+# Prompt template: long lines are Markdown fed to the agent, and wrapping would
+# change the text it reads.
+"plugins/autofit/src/autofit/core/prompt.py" = ["E501"]
+# HTML and CSS templates: long lines are markup, and wrapping them only scatters it.
+"plugins/autofit/src/autofit/core/report_html.py" = ["E501"]
+"plugins/autofit/src/autofit/session/live.py" = ["E501"]
+"tests/**/*.py" = ["D100", "D101", "D102", "D103", "D105", "D106", "D107"]

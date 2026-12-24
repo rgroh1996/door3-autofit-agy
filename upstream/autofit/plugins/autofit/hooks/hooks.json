@@ -1,0 +1,17 @@
+{
+  "description": "Autofit in Claude Code: the sidebar, the approval card above the prompt, the footer label and /af; at session start, Autofit's own setup",
+  "modules": ["./register.ts"],
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/session_start.sh\"",
+            "timeout": 300
+          }
+        ]
+      }
+    ]
+  }
+}

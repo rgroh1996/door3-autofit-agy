@@ -1,0 +1,177 @@
+From 67c885428710cf0c12375b190ef2ddcc4c61e45e Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Ren=C3=A9=20Groh?= <62075292+rgroh1996@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 20:16:32 +0100
+Subject: [PATCH] Add logit and rank-percentile pooling spaces to
+ greedy_ensemble
+
+---
+ plugins/autofit/src/autofit/core/ensemble.py | 82 ++++++++++++++++++--
+ 1 file changed, 76 insertions(+), 6 deletions(-)
+
+diff --git a/plugins/autofit/src/autofit/core/ensemble.py b/plugins/autofit/src/autofit/core/ensemble.py
+index 2f31528..d462f7e 100644
+--- a/plugins/autofit/src/autofit/core/ensemble.py
++++ b/plugins/autofit/src/autofit/core/ensemble.py
+@@ -8,12 +8,72 @@ import os
+ from collections.abc import Callable
+ from concurrent.futures import ThreadPoolExecutor
+ from pathlib import Path
++from typing import Literal
+ 
+ import numpy as np
+ from numpy.typing import ArrayLike
+ 
+ from autofit.steering import ensemble_control
+ 
++BlendSpace = Literal["linear", "logit", "rank"]
++_LOGIT_EPS = 1e-6
++
++
++def _rank_1d(vec: np.ndarray) -> np.ndarray:
++    """Average-tie empirical CDF ranks in `(0, 1)`, pure numpy."""
++    n = len(vec)
++    order = np.argsort(vec, kind="mergesort")
++    sorted_v = vec[order]
++    diff = np.empty(n, dtype=bool)
++    diff[0] = True
++    diff[1:] = sorted_v[1:] != sorted_v[:-1]
++    starts = np.flatnonzero(diff)
++    ends = np.empty_like(starts)
++    ends[:-1] = starts[1:] - 1
++    ends[-1] = n - 1
++    avg_ranks = 0.5 * (starts + ends) + 1.0
++    group_ids = np.cumsum(diff) - 1
++    out = np.empty(n, dtype=float)
++    out[order] = avg_ranks[group_ids] / (n + 1.0)
++    return out
++
++
++def _to_space(stack: np.ndarray, space: BlendSpace) -> np.ndarray:
++    """Project an OOF stack `(n_repeats, n_rows, ...)` into `space`."""
++    if space == "linear":
++        return stack
++    if space == "logit":
++        clipped = np.clip(stack, _LOGIT_EPS, 1.0 - _LOGIT_EPS)
++        return np.log(clipped / (1.0 - clipped))
++    if space == "rank":
++        out = np.empty_like(stack, dtype=float)
++        if stack.ndim == 2:
++            for r in range(stack.shape[0]):
++                out[r] = _rank_1d(stack[r])
++        else:
++            for r in range(stack.shape[0]):
++                for c in range(stack.shape[2]):
++                    out[r, :, c] = _rank_1d(stack[r, :, c])
++        return out
++    raise ValueError(f"unknown blend space {space!r}")
++
++
++def _from_space(
++    avg: np.ndarray, space: BlendSpace, *, is_regression: bool
++) -> np.ndarray:
++    """Map an averaged stack in `space` back to probability or prediction space."""
++    if space == "linear":
++        return avg
++    if space == "logit":
++        probs = 1.0 / (1.0 + np.exp(-avg))
++    elif space == "rank":
++        probs = np.clip(avg, _LOGIT_EPS, 1.0 - _LOGIT_EPS)
++    else:
++        raise ValueError(f"unknown blend space {space!r}")
++    if not is_regression and probs.ndim == 3 and probs.shape[2] >= 2:
++        probs = probs / np.sum(probs, axis=2, keepdims=True)
++    return probs
++
+ 
+ def _greedy_select(
+     candidates: dict[str, np.ndarray],
+@@ -24,6 +84,7 @@ def _greedy_select(
+     pinned: list[str] | None = None,
+     parallel: bool = False,
+     cache: BlendCache | None = None,
++    from_space: Callable[[np.ndarray], np.ndarray] | None = None,
+ ) -> list[str]:
+     """Forward selection with replacement; returns the picked names in order.
+ 
+@@ -55,8 +116,9 @@ def _greedy_select(
+     for name in selected:
+         oof = candidates[name]
+         running_sum = oof if running_sum is None else running_sum + oof
++    project = (lambda x: x) if from_space is None else from_space
+     if selected:
+-        best_score = score(selected, running_sum / len(selected))
++        best_score = score(selected, project(running_sum / len(selected)))
+ 
+     # With a post-processing step each score fits it, so a step's candidates are
+     # scored in threads (numpy releases the GIL); other metrics run as before.
+@@ -78,7 +140,7 @@ def _greedy_select(
+                 chosen: list = selected,
+             ) -> float:
+                 oof = candidates[name]
+-                blend = (oof if base is None else base + oof) / (k + 1)
++                blend = project((oof if base is None else base + oof) / (k + 1))
+                 return score([*chosen, name], blend)
+ 
+             scores = (
+@@ -160,6 +222,7 @@ def greedy_ensemble(
+     lower_is_better: bool | None = None,
+     y_train: ArrayLike | None = None,
+     raw_metric_fn: Callable | None = None,
++    space: BlendSpace = "linear",
+ ) -> dict | None:
+     """Greedy hill-climbing ensemble over all OOF predictions.
+ 
+@@ -235,22 +298,28 @@ def greedy_ensemble(
+                 )
+         return float(np.mean(scores))
+ 
++    if is_regression and space != "linear":
++        raise ValueError("logit and rank blend spaces apply to classification only")
++    projected = {k: _to_space(v, space) for k, v in candidates.items()}
++    unproject = lambda arr: _from_space(arr, space, is_regression=is_regression)  # noqa: E731
++
+     # With a post-processing step (`raw_metric_fn`), each score fits it: blends
+     # are scored in threads, and their scores kept for the next rerun.
+     with_step = raw_metric_fn is not None
+     cache = (
+-        BlendCache(exp_dir, tokens, f"{metric}|{task}|{expected_len}")
++        BlendCache(exp_dir, tokens, f"{metric}|{task}|{expected_len}|{space}")
+         if with_step
+         else None
+     )
+     selected = _greedy_select(
+-        candidates,
++        projected,
+         _score,
+         lower_is_better=_lower_is_better,
+         max_size=max_size,
+         pinned=pinned,
+         parallel=with_step,
+         cache=cache,
++        from_space=unproject,
+     )
+     if cache is not None:
+         cache.save()
+@@ -263,9 +332,9 @@ def greedy_ensemble(
+     total = sum(weights.values())
+     weighted_sum = None
+     for name, w in weights.items():
+-        term = candidates[name] * w
++        term = projected[name] * w
+         weighted_sum = term if weighted_sum is None else weighted_sum + term
+-    avg_stack = weighted_sum / total
++    avg_stack = unproject(weighted_sum / total)
+ 
+     raw = {}
+     if raw_metric_fn is not None:
+@@ -274,6 +343,7 @@ def greedy_ensemble(
+     return {
+         "score": known if known is not None else _score(avg_stack),
+         **raw,
++        "space": space,
+         "size": len(weights),
+         "weights": weights,
+         # best_ensemble_oof_*.npy holds one prediction per row, so the repeat
+-- 
+2.51.2
+

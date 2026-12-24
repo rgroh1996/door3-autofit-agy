@@ -1,0 +1,31 @@
+name: Bug report
+description: Something in Autofit does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The feedback zip (`/af feedback`) holds the conversations, including rows of your data. Before you share it, publicly or privately, make sure it holds nothing you are not comfortable sharing. Report security problems privately, as SECURITY.md describes.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `/af doctor`
+      description: Or `autofit doctor` in a shell.
+      render: text
+  - type: input
+    id: claude
+    attributes:
+      label: Claude Code version
+      description: "`claude --version`"
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: macOS 15.4, Ubuntu 24.04, ...

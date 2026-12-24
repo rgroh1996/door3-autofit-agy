@@ -1,0 +1,4 @@
+#!/bin/sh
+# The Kaggle CLI for the Kaggle scenarios' Claude under test. kaggle 2.x imports
+# six without declaring it.
+exec uvx --with six kaggle "$@"

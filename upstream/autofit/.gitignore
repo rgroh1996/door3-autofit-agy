@@ -1,0 +1,19 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+dist/
+build/
+*.egg-info/
+.DS_Store
+# Your own Claude Code settings for this repo.
+.claude/settings.local.json
+# Claude Code writes the plugin API's TypeScript types and a tsconfig.json for
+# them into the plugin folder on load; the repository's own tsconfig.json is at the root.
+plugins/autofit/.claude-plugin/types/
+plugins/autofit/tsconfig.json
+
+# Local JS tool caches.
+node_modules/

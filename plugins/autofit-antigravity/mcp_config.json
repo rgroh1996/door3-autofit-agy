@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "autofit-antigravity": {
+      "command": "autofit-mcp",
+      "args": [],
+      "env": {
+        "AUTOFIT_PLUGIN_HOST": "antigravity"
+      }
+    }
+  }
+}

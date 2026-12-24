@@ -1,0 +1,49 @@
+{
+  "n_train": 2000,
+  "n_test": 1500,
+  "n_splits": 4,
+  "train_positive_rate": 0.0625,
+  "test_positive_rate": 0.1987,
+  "train_window": [
+    "2018-01-01 02:30:25",
+    "2018-02-15 23:47:05"
+  ],
+  "test_window": [
+    "2018-03-02 00:09:39",
+    "2018-03-31 21:27:44"
+  ],
+  "tables": {
+    "train": [
+      2000,
+      11
+    ],
+    "test_features": [
+      1500,
+      9
+    ],
+    "items": [
+      3968,
+      7
+    ],
+    "payments": [
+      3623,
+      5
+    ],
+    "products": [
+      2475,
+      9
+    ],
+    "sellers": [
+      792,
+      4
+    ],
+    "zip_geo": [
+      19015,
+      3
+    ]
+  },
+  "join_keys": {
+    "items": "order_id",
+    "payments": "order_id"
+  }
+}

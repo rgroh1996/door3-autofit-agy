@@ -1,0 +1,872 @@
+{
+  "dataset": {
+    "n_train": 2000,
+    "n_test": 1500,
+    "n_splits": 4,
+    "train_positive_rate": 0.0625,
+    "test_positive_rate": 0.1987,
+    "train_window": [
+      "2018-01-01 02:30:25",
+      "2018-02-15 23:47:05"
+    ],
+    "test_window": [
+      "2018-03-02 00:09:39",
+      "2018-03-31 21:27:44"
+    ],
+    "tables": {
+      "train": [
+        2000,
+        11
+      ],
+      "test_features": [
+        1500,
+        9
+      ],
+      "items": [
+        3968,
+        7
+      ],
+      "payments": [
+        3623,
+        5
+      ],
+      "products": [
+        2475,
+        9
+      ],
+      "sellers": [
+        792,
+        4
+      ],
+      "zip_geo": [
+        19015,
+        3
+      ]
+    },
+    "join_keys": {
+      "items": "order_id",
+      "payments": "order_id"
+    }
+  },
+  "baselines": {
+    "HistGBDT (Single-Table)": {
+      "oof_metrics": {
+        "roc_auc": 0.5966,
+        "pr_auc": 0.09454,
+        "log_loss": 0.35695,
+        "brier": 0.064,
+        "recall_top15pct": 0.264
+      },
+      "test_metrics": {
+        "roc_auc": 0.56906,
+        "pr_auc": 0.24485,
+        "log_loss": 0.9848,
+        "brier": 0.18868,
+        "recall_top15pct": 0.2148
+      }
+    },
+    "HistGBDT (Basic Multi-Table DFS)": {
+      "oof_metrics": {
+        "roc_auc": 0.60512,
+        "pr_auc": 0.09828,
+        "log_loss": 0.37515,
+        "brier": 0.06248,
+        "recall_top15pct": 0.272
+      },
+      "test_metrics": {
+        "roc_auc": 0.61681,
+        "pr_auc": 0.27522,
+        "log_loss": 1.02345,
+        "brier": 0.18978,
+        "recall_top15pct": 0.2215
+      }
+    },
+    "TabPFN-4 (001_baseline, Primary Table Only)": {
+      "oof_metrics": {
+        "roc_auc": 0.5992,
+        "pr_auc": 0.09643,
+        "log_loss": 0.23078,
+        "brier": 0.0582,
+        "recall_top15pct": 0.248
+      },
+      "test_metrics": {
+        "roc_auc": 0.4969,
+        "pr_auc": 0.21209,
+        "log_loss": 0.63771,
+        "brier": 0.18091,
+        "recall_top15pct": 0.1544
+      }
+    }
+  },
+  "sessions": {
+    "agy_unsteered": {
+      "session_id": "fecbae",
+      "vendor": "Gemini",
+      "model": "gemini-4-carbon",
+      "steered": false,
+      "wall_seconds": 401.78,
+      "cost_usd": 1.0234,
+      "tokens": 1005367,
+      "experiments_total": 5,
+      "experiments_succeeded": 4,
+      "baseline_cv": 0.5992042666666667,
+      "best_single_cv": 0.70501,
+      "final_oof_metrics": {
+        "roc_auc": 0.70501,
+        "pr_auc": 0.18796,
+        "log_loss": 0.21638,
+        "brier": 0.0557,
+        "recall_top15pct": 0.368
+      },
+      "final_test_metrics": {
+        "roc_auc": 0.6805,
+        "pr_auc": 0.33174,
+        "log_loss": 0.50351,
+        "brier": 0.15843,
+        "recall_top15pct": 0.2752
+      },
+      "experiments": [
+        {
+          "name": "001_baseline",
+          "status": "success",
+          "cv_roc_auc": 0.5992,
+          "cv_pr_auc": 0.09643,
+          "elapsed_s": null,
+          "description": "Baseline, no preprocessing",
+          "error": null,
+          "diff_lines": 0,
+          "diff_excerpt": ""
+        },
+        {
+          "name": "002_multitable_logistics_features",
+          "status": "success",
+          "cv_roc_auc": 0.69205,
+          "cv_pr_auc": 0.18285,
+          "elapsed_s": null,
+          "description": "Multi-table SLA, timing margins, haversine geo-distance, product physicals, seller/route & payment aggregations",
+          "error": null,
+          "diff_lines": 80,
+          "diff_excerpt": "@@ -1,24 +1,8 @@\n-\"\"\"Experiment template (multi-table).\n-\n-Extra tables are available via ExtraTablesTransformer. Subclass it\n-and override build_features() to engineer features from lookup tables:\n-\n-    from autofit.core import ExtraTablesTransformer\n-\n-    class MyFeatures(ExtraTablesTransformer):\n-        def build_features(self, X, extra_tables):\n-            table = extra_tables[\"items\"]\n-            ...  # join a keyed table on its key; learn from a reference table whole\n-            return features\n-\n-    pipeline = Pipeline([\n-        (\"features\", MyFeatures(extra_tables=extra_tables, join_keys=join_keys)),\n-        (\"model\", get_model(\"tabpfn\")),\n-    ])\n-\n-Extra tables are stored inside the transformer and survive clone() during\n-cross-validation and serialization for deployment. Always pass\n-join_keys=join_keys: a keyed table then reaches build_features() with only\n-the rows of the entities being transformed.\n+\"\"\"Experiment 002: Multi-table SLA & logistics feature engineering.\n+\n+Builds multi-hop logistics, temporal, geo-distance, product physical, and payment\n+features strictly available at order_approved_at from items, payments, products,\n+sellers, and zip_geo. Drops single-row IDs and raw timestamp strings.\n \"\"\"\n+import numpy as np\n import pandas as pd\n@@ -35,4 +19,47 @@\n extra_tables = {\"items\": items, \"payments\": payments, \"products\": products, \"sellers\": sellers, \"zip_geo\": zip_geo}\n-# The column each table joins to the rows on; a table not named is reference data.\n join_keys = {\"items\": \"order_id\", \"payments\": \"order_id\"}\n \n+\n+def _haversine_km(lat1, lon1, lat2, lon2):\n+    r = 6371.0\n+    phi1 = np.radians(lat1)\n+    phi2 = np.radians(lat2)\n+    dphi = np.radians(lat2 - lat1)\n+    dlambda = np.radians(lon2 - lon1)\n+    a = np.sin(dphi / 2.0) ** 2 + np.cos(phi1) * np.cos(phi2) * np.sin(dlambda / 2.0) ** 2\n+    return 2.0 * r * np.arcsin(np.sqrt(np.clip(a, 0.0, 1.0)))"
+        },
+        {
+          "name": "003_route_sla_deficit_and_holidays",
+          "status": "error",
+          "cv_roc_auc": null,
+          "cv_pr_auc": null,
+          "elapsed_s": null,
+          "description": "Add Brazilian business-day/Carnival holiday window features, fitted route/distance SLA tightness residuals, and smoothed OOF entity target priors",
+          "error": null,
+          "diff_lines": 79,
+          "diff_excerpt": "@@ -1,6 +1,9 @@\n-\"\"\"Experiment 002: Multi-table SLA & logistics feature engineering.\n-\n-Builds multi-hop logistics, temporal, geo-distance, product physical, and payment\n-features strictly available at order_approved_at from items, payments, products,\n-sellers, and zip_geo. Drops single-row IDs and raw timestamp strings.\n+\"\"\"Experiment 003: Route SLA deficit, fitted historical route/seller baselines, and business-day calendar features.\n+\n+Builds on 002_multitable_logistics_features by adding a stateful transformer\n+that learns expected transit days, promised days, shipping limit days, distance,\n+and seller/route/state volume & rate priors strictly from the training fold (fit()),\n+computing SLA tightness / deficit features (how tight an order's promised window\n+is relative to historical expectations for that route, customer region, and seller),\n+plus Brazilian business-day / Carnival holiday calendar overlap features.\n \"\"\"\n@@ -8,2 +11,4 @@\n import pandas as pd\n+from sklearn.base import BaseEstimator, TransformerMixin\n+from sklearn.model_selection import StratifiedKFold\n from sklearn.pipeline import Pipeline\n@@ -32,2 +37,24 @@\n \n+# Brazilian national holidays in Jan-May 2018 (New Year, Carnival Mon/Tue, Good Friday, Tiradentes, Labor Day)\n+BRAZIL_2018_HOLIDAYS = np.array(\n+    [\"2018-01-01\", \"2018-02-12\", \"2018-02-13\", \"2018-03-30\", \"2018-04-21\", \"2018-05-01\"],\n+    dtype=\"datetime64[D]\",\n+)\n+\n+\n+def _busday_count_safe(start_series, end_series, holidays=None):\n+    s = pd.to_datetime(start_series, errors=\"coerce\")\n+    e = pd.to_datetime(end_series, errors=\"coerce\")\n+    valid = s.notna() & e.notna()\n+    out = np.full(len(s), np.nan, dtype=float)\n+    if valid.any():\n+        s_arr = s[valid].values.astype(\"datetime64[D]\")\n+        e_arr = e[valid].values.astype(\"datetime64[D]\")\n+        if holidays is not None:\n+            out[valid.values] = np.busday_count(s_arr, e_arr, holidays=holidays).astype(float)\n+        else:\n+            out[valid.values] = np.busday_count(s_arr, e_arr).astype(float)\n+    return out\n+\n+\n class LogisticsMultiTableFeatures(ExtraTablesTransformer):"
+        },
+        {
+          "name": "004_route_sla_deficit_and_holidays_v2",
+          "status": "success",
+          "cv_roc_auc": 0.61032,
+          "cv_pr_auc": 0.11761,
+          "elapsed_s": null,
+          "description": "Add Brazilian business-day/Carnival holiday window features, fitted route/distance SLA tightness residuals, and smoothed OOF entity target priors (fixed row-independent fallback)",
+          "error": null,
+          "diff_lines": 79,
+          "diff_excerpt": "@@ -1,6 +1,6 @@\n-\"\"\"Experiment 002: Multi-table SLA & logistics feature engineering.\n-\n-Builds multi-hop logistics, temporal, geo-distance, product physical, and payment\n-features strictly available at order_approved_at from items, payments, products,\n-sellers, and zip_geo. Drops single-row IDs and raw timestamp strings.\n+\"\"\"Experiment 004: Route SLA deficit, fitted historical route/seller baselines, and business-day calendar features (fixed fallback).\n+\n+Fixes RowDependentFeatures from 003 by storing `self.global_dist_mean_` strictly\n+during `fit()` instead of computing `out[\"dist_km_max\"].median()` inside\n+`_add_unsupervised_stats()`.\n \"\"\"\n@@ -8,2 +8,4 @@\n import pandas as pd\n+from sklearn.base import BaseEstimator, TransformerMixin\n+from sklearn.model_selection import StratifiedKFold\n from sklearn.pipeline import Pipeline\n@@ -32,2 +34,24 @@\n \n+# Brazilian national holidays in Jan-May 2018 (New Year, Carnival Mon/Tue, Good Friday, Tiradentes, Labor Day)\n+BRAZIL_2018_HOLIDAYS = np.array(\n+    [\"2018-01-01\", \"2018-02-12\", \"2018-02-13\", \"2018-03-30\", \"2018-04-21\", \"2018-05-01\"],\n+    dtype=\"datetime64[D]\",\n+)\n+\n+\n+def _busday_count_safe(start_series, end_series, holidays=None):\n+    s = pd.to_datetime(start_series, errors=\"coerce\")\n+    e = pd.to_datetime(end_series, errors=\"coerce\")\n+    valid = s.notna() & e.notna()\n+    out = np.full(len(s), np.nan, dtype=float)\n+    if valid.any():\n+        s_arr = s[valid].values.astype(\"datetime64[D]\")\n+        e_arr = e[valid].values.astype(\"datetime64[D]\")\n+        if holidays is not None:\n+            out[valid.values] = np.busday_count(s_arr, e_arr, holidays=holidays).astype(float)\n+        else:\n+            out[valid.values] = np.busday_count(s_arr, e_arr).astype(float)\n+    return out\n+\n+\n class LogisticsMultiTableFeatures(ExtraTablesTransformer):\n@@ -62,2 +86,13 @@\n         df[\"approval_share_of_promised\"] = (df[\"approval_delay_hours\"] / 24.0) / np.maximum(df[\"promised_from_pur_days\"], 0.1)\n+"
+        },
+        {
+          "name": "005_unsupervised_sla_slack_and_zip_density",
+          "status": "success",
+          "cv_roc_auc": 0.70501,
+          "cv_pr_auc": 0.18796,
+          "elapsed_s": null,
+          "description": "Drop leaky/noisy OOF target encoding; add reference zip_geo urban/rural prefix density, Brazilian business-day/Carnival window counts, and unsupervised geo-ridge SLA slack residuals",
+          "error": null,
+          "diff_lines": 80,
+          "diff_excerpt": "@@ -1,6 +1,11 @@\n-\"\"\"Experiment 002: Multi-table SLA & logistics feature engineering.\n-\n-Builds multi-hop logistics, temporal, geo-distance, product physical, and payment\n-features strictly available at order_approved_at from items, payments, products,\n-sellers, and zip_geo. Drops single-row IDs and raw timestamp strings.\n+\"\"\"Experiment 005: Unsupervised route/distance SLA tightness, reference zip density, and Brazilian business-day features (no target encoding).\n+\n+Builds directly on 002_multitable_logistics_features (ROC AUC 0.6921).\n+Removes the OOF target-encoding columns that caused severe distribution shift in 004,\n+while adding clean unsupervised logistics features:\n+- Brazilian business-day & Carnival 2018 overlap counts in the promised window and shipping limit window\n+- Reference-table regional density features from `zip_geo` (postal prefix density as urban/rural proxy,\n+  regional centroid offsets, distance to Sao Paulo logistics hub)\n+- Unsupervised ridge regression of promised delivery window on distance, geography, and freight\n+  learned strictly in `fit()`, producing SLA tightness/deficit features (promised days minus expected days).\n \"\"\"\n@@ -8,2 +13,4 @@\n import pandas as pd\n+from sklearn.base import BaseEstimator, TransformerMixin\n+from sklearn.linear_model import Ridge\n from sklearn.pipeline import Pipeline\n@@ -32,3 +39,24 @@\n \n-class LogisticsMultiTableFeatures(ExtraTablesTransformer):\n+BRAZIL_2018_HOLIDAYS = np.array(\n+    [\"2018-01-01\", \"2018-02-12\", \"2018-02-13\", \"2018-03-30\", \"2018-04-21\", \"2018-05-01\"],\n+    dtype=\"datetime64[D]\",\n+)\n+\n+\n+def _busday_count_safe(start_series, end_series, holidays=None):\n+    s = pd.to_datetime(start_series, errors=\"coerce\")\n+    e = pd.to_datetime(end_series, errors=\"coerce\")\n+    valid = s.notna() & e.notna()\n+    out = np.full(len(s), np.nan, dtype=float)\n+    if valid.any():\n+        s_arr = s[valid].values.astype(\"datetime64[D]\")\n+        e_arr = e[valid].values.astype(\"datetime64[D]\")\n+        if holidays is not None:\n+            out[valid.values] = np.busday_count(s_arr, e_arr, holidays=holidays).astype(float)\n+        else:\n+            out[valid.values] = np.busday_count(s_arr, e_arr).astype(float)\n+    return out\n+"
+        }
+      ]
+    },
+    "codex_unsteered": {
+      "session_id": "1e2b5c",
+      "vendor": "Codex",
+      "model": "gpt-6-luna",
+      "steered": false,
+      "wall_seconds": 121.74,
+      "cost_usd": 0.4742,
+      "tokens": 212070,
+      "experiments_total": 5,
+      "experiments_succeeded": 5,
+      "baseline_cv": 0.5992042666666667,
+      "best_single_cv": 0.69394,
+      "final_oof_metrics": {
+        "roc_auc": 0.69394,
+        "pr_auc": 0.12849,
+        "log_loss": 0.22246,
+        "brier": 0.05711,
+        "recall_top15pct": 0.336
+      },
+      "final_test_metrics": {
+        "roc_auc": 0.69312,
+        "pr_auc": 0.33719,
+        "log_loss": 0.53611,
+        "brier": 0.16714,
+        "recall_top15pct": 0.2785
+      },
+      "experiments": [
+        {
+          "name": "001_baseline",
+          "status": "success",
+          "cv_roc_auc": 0.5992,
+          "cv_pr_auc": 0.09643,
+          "elapsed_s": null,
+          "description": "Baseline, no preprocessing",
+          "error": null,
+          "diff_lines": 0,
+          "diff_excerpt": ""
+        },
+        {
+          "name": "002_order_aggregates",
+          "status": "success",
+          "cv_roc_auc": 0.64268,
+          "cv_pr_auc": 0.11456,
+          "elapsed_s": null,
+          "description": "Add depth-1 numeric and categorical aggregates from linked items, products, sellers, and payments.",
+          "error": null,
+          "diff_lines": 36,
+          "diff_excerpt": "@@ -38,3 +38,35 @@\n \n+class OrderAggregates(ExtraTablesTransformer):\n+    def build_features(self, X, extra_tables):\n+        out = X.copy()\n+        it = extra_tables[\"items\"].copy()\n+        prod = extra_tables[\"products\"].copy()\n+        sellers = extra_tables[\"sellers\"].copy()\n+        if \"product_id\" in it and \"product_id\" in prod:\n+            it = it.merge(prod, on=\"product_id\", how=\"left\", suffixes=(\"\", \"_product\"))\n+        if \"seller_id\" in it and \"seller_id\" in sellers:\n+            it = it.merge(sellers, on=\"seller_id\", how=\"left\", suffixes=(\"\", \"_seller\"))\n+        item_numeric = [c for c in it.select_dtypes(include=\"number\").columns if c != \"order_id\"]\n+        if item_numeric:\n+            agg = it.groupby(\"order_id\")[item_numeric].agg([\"mean\", \"sum\", \"min\", \"max\", \"std\", \"count\"])\n+            agg.columns = [\"item_\" + \"_\".join(map(str, c)) for c in agg.columns]\n+            out = out.merge(agg.reset_index(), on=\"order_id\", how=\"left\")\n+        item_cats = [c for c in [\"product_category\", \"seller_state\", \"seller_city\"] if c in it]\n+        if item_cats:\n+            agg = it.groupby(\"order_id\")[item_cats].nunique()\n+            agg.columns = [\"item_nunique_\" + c for c in agg.columns]\n+            out = out.merge(agg.reset_index(), on=\"order_id\", how=\"left\")\n+        pay = extra_tables[\"payments\"].copy()\n+        nums = [c for c in pay.select_dtypes(include=\"number\").columns if c != \"order_id\"]\n+        if nums:\n+            agg = pay.groupby(\"order_id\")[nums].agg([\"mean\", \"sum\", \"min\", \"max\", \"std\", \"count\"])\n+            agg.columns = [\"payment_\" + \"_\".join(map(str, c)) for c in agg.columns]\n+            out = out.merge(agg.reset_index(), on=\"order_id\", how=\"left\")\n+        if \"payment_type\" in pay:\n+            agg = pay.groupby(\"order_id\").payment_type.nunique().rename(\"payment_type_nunique\").reset_index()\n+            out = out.merge(agg, on=\"order_id\", how=\"left\")\n+        return out\n+\n pipeline = Pipeline([\n+    (\"features\", OrderAggregates(extra_tables=extra_tables, join_keys=join_keys)),\n     (\"model\", get_model(\"tabpfn\")),"
+        },
+        {
+          "name": "003_calendar_features",
+          "status": "success",
+          "cv_roc_auc": 0.68432,
+          "cv_pr_auc": 0.12598,
+          "elapsed_s": null,
+          "description": "Add approval-time and promised-delivery calendar intervals and cyclical features on top of order aggregates.",
+          "error": null,
+          "diff_lines": 71,
+          "diff_excerpt": "@@ -13,3 +13,30 @@\n \n-    pipeline = Pipeline([\n+    class CalendarFeatures(BaseEstimator, TransformerMixin):\n+    def fit(self, X, y=None):\n+        return self\n+\n+    def transform(self, X):\n+        out = X.copy()\n+        for c in [\"order_purchase_timestamp\", \"order_approved_at\", \"order_estimated_delivery_date\"]:\n+            if c in out:\n+                d = pd.to_datetime(out[c], errors=\"coerce\")\n+                out[c + \"_year\"] = d.dt.year\n+                out[c + \"_month\"] = d.dt.month\n+                out[c + \"_dayofweek\"] = d.dt.dayofweek\n+                out[c + \"_hour\"] = d.dt.hour\n+        if {\"order_purchase_timestamp\", \"order_approved_at\"}.issubset(out.columns):\n+            purchase = pd.to_datetime(out.order_purchase_timestamp, errors=\"coerce\")\n+            approved = pd.to_datetime(out.order_approved_at, errors=\"coerce\")\n+            out[\"purchase_to_approval_hours\"] = (approved - purchase).dt.total_seconds() / 3600\n+            out[\"approval_hour_sin\"] = np.sin(2 * np.pi * approved.dt.hour / 24)\n+            out[\"approval_hour_cos\"] = np.cos(2 * np.pi * approved.dt.hour / 24)\n+            out[\"approval_weekday_sin\"] = np.sin(2 * np.pi * approved.dt.dayofweek / 7)\n+            out[\"approval_weekday_cos\"] = np.cos(2 * np.pi * approved.dt.dayofweek / 7)\n+        if {\"order_approved_at\", \"order_estimated_delivery_date\"}.issubset(out.columns):\n+            approved = pd.to_datetime(out.order_approved_at, errors=\"coerce\")\n+            estimated = pd.to_datetime(out.order_estimated_delivery_date, errors=\"coerce\")\n+            out[\"approval_to_estimated_days\"] = (estimated.dt.normalize() - approved.dt.normalize()).dt.days\n+        return out\n+\n+pipeline = Pipeline([\n         (\"features\", MyFeatures(extra_tables=extra_tables, join_keys=join_keys)),\n@@ -23,4 +50,6 @@\n \"\"\"\n+import numpy as np\n import pandas as pd\n from sklearn.pipeline import Pipeline\n+from sklearn.base import BaseEstimator, TransformerMixin\n \n@@ -69,3 +98,31 @@\n \n+class CalendarFeatures(BaseEstimator, TransformerMixin):\n+    def fit(self, X, y=None):\n+        return self\n+"
+        },
+        {
+          "name": "004_zip_categorical",
+          "status": "success",
+          "cv_roc_auc": 0.69394,
+          "cv_pr_auc": 0.12849,
+          "elapsed_s": null,
+          "description": "Mark customer_zip_code_prefix as nominal while keeping the calendar and order aggregate features.",
+          "error": null,
+          "diff_lines": 10,
+          "diff_excerpt": "@@ -42,3 +42,3 @@\n         (\"features\", MyFeatures(extra_tables=extra_tables, join_keys=join_keys)),\n-        (\"model\", get_model(\"tabpfn\")),\n+        (\"model\", get_model(\"tabpfn\", categorical_features=[\"customer_zip_code_prefix\"])),\n     ])\n@@ -128,3 +128,3 @@\n     (\"features\", OrderAggregates(extra_tables=extra_tables, join_keys=join_keys)),\n-    (\"model\", get_model(\"tabpfn\")),\n+    (\"model\", get_model(\"tabpfn\", categorical_features=[\"customer_zip_code_prefix\"])),\n ])"
+        },
+        {
+          "name": "005_postal_distance",
+          "status": "success",
+          "cv_roc_auc": 0.68881,
+          "cv_pr_auc": 0.157,
+          "elapsed_s": null,
+          "description": "Add postal coordinate lookups and customer-to-seller distance summaries to the best current pipeline.",
+          "error": null,
+          "diff_lines": 23,
+          "diff_excerpt": "@@ -51,2 +51,3 @@\n import numpy as np\n+import numpy as np\n import pandas as pd\n@@ -73,2 +74,5 @@\n         sellers = extra_tables[\"sellers\"].copy()\n+        geo = extra_tables[\"zip_geo\"].drop_duplicates(\"zip_code_prefix\").copy()\n+        customer_geo = geo.rename(columns={\"zip_code_prefix\": \"customer_zip_code_prefix\", \"lat\": \"customer_lat\", \"lng\": \"customer_lng\"})\n+        out = out.merge(customer_geo, on=\"customer_zip_code_prefix\", how=\"left\")\n         if \"product_id\" in it and \"product_id\" in prod:\n@@ -77,2 +81,12 @@\n             it = it.merge(sellers, on=\"seller_id\", how=\"left\", suffixes=(\"\", \"_seller\"))\n+        if \"seller_zip_code_prefix\" in it:\n+            sg = geo.rename(columns={\"zip_code_prefix\": \"seller_zip_code_prefix\", \"lat\": \"seller_lat\", \"lng\": \"seller_lng\"})\n+            it = it.merge(sg, on=\"seller_zip_code_prefix\", how=\"left\")\n+        if {\"customer_lat\", \"customer_lng\", \"seller_lat\", \"seller_lng\"}.issubset(it.columns):\n+            lat1 = np.radians(it.customer_lat)\n+            lat2 = np.radians(it.seller_lat)\n+            dlat = lat2 - lat1\n+            dlng = np.radians(it.seller_lng - it.customer_lng)\n+            a = np.sin(dlat / 2) ** 2 + np.cos(lat1) * np.cos(lat2) * np.sin(dlng / 2) ** 2\n+            it[\"seller_customer_distance_km\"] = 6371 * 2 * np.arcsin(np.sqrt(a.clip(0, 1)))\n         item_numeric = [c for c in it.select_dtypes(include=\"number\").columns if c != \"order_id\"]"
+        }
+      ]
+    },
+    "claude_unsteered": {
+      "session_id": "51f557",
+      "vendor": "Claude",
+      "model": "claude-opus-5-5",
+      "steered": false,
+      "wall_seconds": 54.4,
+      "cost_usd": 0.197,
+      "tokens": 92731,
+      "experiments_total": 2,
+      "experiments_succeeded": 2,
+      "baseline_cv": 0.5992042666666667,
+      "best_single_cv": 0.68713,
+      "final_oof_metrics": {
+        "roc_auc": 0.68713,
+        "pr_auc": 0.14347,
+        "log_loss": 0.22041,
+        "brier": 0.0567,
+        "recall_top15pct": 0.336
+      },
+      "final_test_metrics": {
+        "roc_auc": 0.68582,
+        "pr_auc": 0.33245,
+        "log_loss": 0.5051,
+        "brier": 0.15918,
+        "recall_top15pct": 0.2718
+      },
+      "experiments": [
+        {
+          "name": "001_baseline",
+          "status": "success",
+          "cv_roc_auc": 0.5992,
+          "cv_pr_auc": 0.09643,
+          "elapsed_s": null,
+          "description": "Baseline, no preprocessing",
+          "error": null,
+          "diff_lines": 0,
+          "diff_excerpt": ""
+        },
+        {
+          "name": "002_rich_features",
+          "status": "success",
+          "cv_roc_auc": 0.68713,
+          "cv_pr_auc": 0.14347,
+          "elapsed_s": null,
+          "description": "Drop IDs; date features (promised days, approval delay, dow/doy), customer/seller geo + haversine distance, item/product/seller aggregates, shipping-limit window, payment aggregates",
+          "error": null,
+          "diff_lines": 80,
+          "diff_excerpt": "@@ -1,24 +1,2 @@\n-\"\"\"Experiment template (multi-table).\n-\n-Extra tables are available via ExtraTablesTransformer. Subclass it\n-and override build_features() to engineer features from lookup tables:\n-\n-    from autofit.core import ExtraTablesTransformer\n-\n-    class MyFeatures(ExtraTablesTransformer):\n-        def build_features(self, X, extra_tables):\n-            table = extra_tables[\"items\"]\n-            ...  # join a keyed table on its key; learn from a reference table whole\n-            return features\n-\n-    pipeline = Pipeline([\n-        (\"features\", MyFeatures(extra_tables=extra_tables, join_keys=join_keys)),\n-        (\"model\", get_model(\"tabpfn\")),\n-    ])\n-\n-Extra tables are stored inside the transformer and survive clone() during\n-cross-validation and serialization for deployment. Always pass\n-join_keys=join_keys: a keyed table then reaches build_features() with only\n-the rows of the entities being transformed.\n-\"\"\"\n+import numpy as np\n import pandas as pd\n@@ -28,3 +6,2 @@\n \n-# Load extra tables\n items = load_table(\"/Users/rgroh/Projects/tab_pfn_adventskalender/door3b_autofit_agy/.autofit_sessions/51f557/work/data/items.csv\")\n@@ -35,4 +12,48 @@\n extra_tables = {\"items\": items, \"payments\": payments, \"products\": products, \"sellers\": sellers, \"zip_geo\": zip_geo}\n-# The column each table joins to the rows on; a table not named is reference data.\n join_keys = {\"items\": \"order_id\", \"payments\": \"order_id\"}\n \n+\n+def _haversine(lat1, lng1, lat2, lng2):\n+    lat1, lng1, lat2, lng2 = map(np.radians, (lat1, lng1, lat2, lng2))\n+    a = np.sin((lat2 - lat1) / 2) ** 2 + np.cos(lat1) * np.cos(lat2) * np.sin((lng2 - lng1) / 2) ** 2\n+    return 6371 * 2 * np.arcsin(np.sqrt(np.clip(a, 0, 1)))\n+\n+\n+class OrderFeatures(ExtraTablesTransformer):\n+    def build_features(self, X, extra_tables):\n+        X = X.copy()"
+        }
+      ]
+    },
+    "agy_steered_physics": {
+      "session_id": "6edf58",
+      "vendor": "Gemini",
+      "model": "gemini-4-carbon",
+      "steered": true,
+      "wall_seconds": 372.33,
+      "cost_usd": 0.8364,
+      "tokens": 697297,
+      "experiments_total": 5,
+      "experiments_succeeded": 4,
+      "baseline_cv": 0.5992042666666667,
+      "best_single_cv": 0.69951,
+      "final_oof_metrics": {
+        "roc_auc": 0.70219,
+        "pr_auc": 0.14498,
+        "log_loss": 0.21856,
+        "brier": 0.05645,
+        "recall_top15pct": 0.368
+      },
+      "final_test_metrics": {
+        "roc_auc": 0.68959,
+        "pr_auc": 0.33695,
+        "log_loss": 0.50064,
+        "brier": 0.15834,
+        "recall_top15pct": 0.2483
+      },
+      "experiments": [
+        {
+          "name": "001_baseline",
+          "status": "success",
+          "cv_roc_auc": 0.5992,
+          "cv_pr_auc": 0.09643,
+          "elapsed_s": null,
+          "description": "Baseline, no preprocessing",
+          "error": null,
+          "diff_lines": 0,
+          "diff_excerpt": ""
+        },
+        {
+          "name": "002_multitable_sla_features",
+          "status": "success",
+          "cv_roc_auc": 0.69891,
+          "cv_pr_auc": 0.15542,
+          "elapsed_s": null,
+          "description": "Add multi-table aggregations across items, products, sellers, zip_geo, and payments: SLA window & shipping_limit_date margins, Haversine route distance & state-pair routing, product weight/volume/freight ratios, payment breakdown, and drop unique order_id/customer_id",
+          "error": null,
+          "diff_lines": 80,
+          "diff_excerpt": "@@ -1,24 +1,3 @@\n-\"\"\"Experiment template (multi-table).\n-\n-Extra tables are available via ExtraTablesTransformer. Subclass it\n-and override build_features() to engineer features from lookup tables:\n-\n-    from autofit.core import ExtraTablesTransformer\n-\n-    class MyFeatures(ExtraTablesTransformer):\n-        def build_features(self, X, extra_tables):\n-            table = extra_tables[\"items\"]\n-            ...  # join a keyed table on its key; learn from a reference table whole\n-            return features\n-\n-    pipeline = Pipeline([\n-        (\"features\", MyFeatures(extra_tables=extra_tables, join_keys=join_keys)),\n-        (\"model\", get_model(\"tabpfn\")),\n-    ])\n-\n-Extra tables are stored inside the transformer and survive clone() during\n-cross-validation and serialization for deployment. Always pass\n-join_keys=join_keys: a keyed table then reaches build_features() with only\n-the rows of the entities being transformed.\n-\"\"\"\n+\"\"\"Experiment 002: Multi-table SLA breach features.\"\"\"\n+import numpy as np\n import pandas as pd\n@@ -35,4 +14,51 @@\n extra_tables = {\"items\": items, \"payments\": payments, \"products\": products, \"sellers\": sellers, \"zip_geo\": zip_geo}\n-# The column each table joins to the rows on; a table not named is reference data.\n join_keys = {\"items\": \"order_id\", \"payments\": \"order_id\"}\n \n+\n+def _haversine_km(lat1, lon1, lat2, lon2):\n+    r = 6371.0\n+    lat1_r = np.radians(lat1)\n+    lon1_r = np.radians(lon1)\n+    lat2_r = np.radians(lat2)\n+    lon2_r = np.radians(lon2)\n+    dlat = lat2_r - lat1_r\n+    dlon = lon2_r - lon1_r\n+    a = np.sin(dlat / 2.0) ** 2 + np.cos(lat1_r) * np.cos(lat2_r) * np.sin(dlon / 2.0) ** 2\n+    a = np.clip(a, 0.0, 1.0)\n+    return 2.0 * r * np.arcsin(np.sqrt(a))\n+"
+        },
+        {
+          "name": "003_user_correios_physics_cep_slack",
+          "status": "error",
+          "cv_roc_auc": null,
+          "cv_pr_auc": null,
+          "elapsed_s": null,
+          "description": "User steer: zero-padded 5-digit CEP1/CEP2 Correios sorting hubs (same_cep1, same_cep2, same_state, corridor_state) with requested categorical_features; exact business-day vs weekend splits between order_approved_at, max(shipping_limit_date), and order_estimated_delivery_date, Brazilian Carnaval 2018 overlap, seller_prep_share, and km_per_carrier_busday; strictly unsupervised training-fold log-frequencies for seller_id, cust_cep2, and (seller_state, customer_state)",
+          "error": null,
+          "diff_lines": 80,
+          "diff_excerpt": "@@ -1,4 +1,5 @@\n-\"\"\"Experiment 002: Multi-table SLA breach features.\"\"\"\n+\"\"\"Experiment 003: User steer \u2014 unsupervised Brazilian Correios physics, CEP hubs, business-day slack, Carnaval 2018 overlap, and training-fold log-frequencies.\"\"\"\n import numpy as np\n import pandas as pd\n+from sklearn.base import BaseEstimator, TransformerMixin\n from sklearn.pipeline import Pipeline\n@@ -30,3 +31,32 @@\n \n-class SLABreachFeatures(ExtraTablesTransformer):\n+def _zero_pad_zip(series):\n+    num = pd.to_numeric(series, errors=\"coerce\")\n+    out = pd.Series(np.nan, index=series.index, dtype=object)\n+    valid = num.notna()\n+    if valid.any():\n+        out.loc[valid] = num.loc[valid].astype(np.int64).astype(str).str.zfill(5)\n+    return out\n+\n+\n+def _busday_and_weekend(start_ts, end_ts):\n+    \"\"\"Return (busdays, weekend_days, cal_days) between normalized calendar dates.\"\"\"\n+    s_norm = start_ts.dt.normalize()\n+    e_norm = end_ts.dt.normalize()\n+    n = len(start_ts)\n+    bus = np.full(n, np.nan, dtype=float)\n+    wknd = np.full(n, np.nan, dtype=float)\n+    cal = np.full(n, np.nan, dtype=float)\n+    valid = s_norm.notna() & e_norm.notna()\n+    if valid.any():\n+        s_arr = s_norm.loc[valid].dt.strftime(\"%Y-%m-%d\").values.astype(\"datetime64[D]\")\n+        e_arr = e_norm.loc[valid].dt.strftime(\"%Y-%m-%d\").values.astype(\"datetime64[D]\")\n+        c_days = (e_arr - s_arr).astype(np.int64).astype(float)\n+        b_days = np.busday_count(s_arr, e_arr).astype(float)\n+        bus[valid.values] = b_days\n+        cal[valid.values] = c_days\n+        wknd[valid.values] = c_days - b_days\n+    return bus, wknd, cal\n+\n+\n+class CorreiosPhysicsFeatures(ExtraTablesTransformer):\n     def build_features(self, X, extra_tables):\n@@ -58,5 +88,2 @@\n         df[\"sla_est_minus_pur_days\"] = (t_est - t_pur).dt.total_seconds() / 86400.0\n-        # Promised calendar day end is 23:59:59 of order_estimated_delivery_date\n-        df[\"sla_cal_days_from_app\"] = (t_est.dt.normalize() - t_app.dt.normalize()).dt.total_seconds() / 86400.0"
+        },
+        {
+          "name": "004_user_correios_physics_cep_slack_v2",
+          "status": "success",
+          "cv_roc_auc": 0.69664,
+          "cv_pr_auc": 0.13545,
+          "elapsed_s": null,
+          "description": "User steer (index-alignment fix): zero-padded 5-digit CEP1/CEP2 Correios sorting hubs (same_cep1, same_cep2, same_state, corridor_state) with requested categorical_features; exact business-day vs weekend splits between order_approved_at, max(shipping_limit_date), and order_estimated_delivery_date, Brazilian Carnaval 2018 overlap, seller_prep_share, and km_per_carrier_busday; strictly unsupervised training-fold log-frequencies for seller_id, cust_cep2, and (seller_state, customer_state)",
+          "error": null,
+          "diff_lines": 80,
+          "diff_excerpt": "@@ -1,2 +1,2 @@\n-\"\"\"Experiment 003: User steer \u2014 unsupervised Brazilian Correios physics, CEP hubs, business-day slack, Carnaval 2018 overlap, and training-fold log-frequencies.\"\"\"\n+\"\"\"Experiment 004: User steer (index-alignment fix) \u2014 unsupervised Brazilian Correios physics, CEP hubs, business-day slack, Carnaval 2018 overlap, and training-fold log-frequencies.\"\"\"\n import numpy as np\n@@ -42,5 +42,5 @@\n     \"\"\"Return (busdays, weekend_days, cal_days) between normalized calendar dates.\"\"\"\n-    s_norm = start_ts.dt.normalize()\n-    e_norm = end_ts.dt.normalize()\n-    n = len(start_ts)\n+    s_norm = start_ts.dt.normalize().reset_index(drop=True)\n+    e_norm = end_ts.dt.normalize().reset_index(drop=True)\n+    n = len(s_norm)\n     bus = np.full(n, np.nan, dtype=float)\n@@ -48,11 +48,11 @@\n     cal = np.full(n, np.nan, dtype=float)\n-    valid = s_norm.notna() & e_norm.notna()\n+    valid = (s_norm.notna() & e_norm.notna()).to_numpy()\n     if valid.any():\n-        s_arr = s_norm.loc[valid].dt.strftime(\"%Y-%m-%d\").values.astype(\"datetime64[D]\")\n-        e_arr = e_norm.loc[valid].dt.strftime(\"%Y-%m-%d\").values.astype(\"datetime64[D]\")\n-        c_days = (e_arr - s_arr).astype(np.int64).astype(float)\n+        s_arr = s_norm.iloc[valid].dt.strftime(\"%Y-%m-%d\").to_numpy().astype(\"datetime64[D]\")\n+        e_arr = e_norm.iloc[valid].dt.strftime(\"%Y-%m-%d\").to_numpy().astype(\"datetime64[D]\")\n+        c_days = (e_arr - s_arr) / np.timedelta64(1, \"D\")\n         b_days = np.busday_count(s_arr, e_arr).astype(float)\n-        bus[valid.values] = b_days\n-        cal[valid.values] = c_days\n-        wknd[valid.values] = c_days - b_days\n+        bus[valid] = b_days\n+        cal[valid] = c_days\n+        wknd[valid] = c_days - b_days\n     return bus, wknd, cal\n@@ -62,3 +62,4 @@\n     def build_features(self, X, extra_tables):\n-        df = X.copy()\n+        orig_index = X.index\n+        df = X.reset_index(drop=True).copy()\n \n@@ -73,3 +74,3 @@\n \n-        # Parse order timestamps safely\n+        # Parse order timestamps safely (aligned to 0..N-1)\n         t_pur = pd.to_datetime(df[\"order_purchase_timestamp\"], errors=\"coerce\")\n@@ -109,3 +110,3 @@\n "
+        },
+        {
+          "name": "005_correios_corridor_sla_norms",
+          "status": "success",
+          "cv_roc_auc": 0.69951,
+          "cv_pr_auc": 0.13345,
+          "elapsed_s": null,
+          "description": "Add strictly unsupervised training-fold corridor SLA & freight norms (carrier_busdays/total_busdays/km_per_carrier_busday/freight deviations and z-scores relative to corridor_state, corridor_cep1, seller_id, and customer_state norms), drop quasi-unique IDs (customer_unique_id, primary_product_id), and mark numeric zip prefixes plus CEP hubs as categorical",
+          "error": null,
+          "diff_lines": 80,
+          "diff_excerpt": "@@ -1,2 +1,2 @@\n-\"\"\"Experiment 004: User steer (index-alignment fix) \u2014 unsupervised Brazilian Correios physics, CEP hubs, business-day slack, Carnaval 2018 overlap, and training-fold log-frequencies.\"\"\"\n+\"\"\"Experiment 005: Unsupervised corridor SLA norms & z-score slack on Correios physics features.\"\"\"\n import numpy as np\n@@ -74,3 +74,3 @@\n \n-        # Parse order timestamps safely (aligned to 0..N-1)\n+        # Parse order timestamps safely\n         t_pur = pd.to_datetime(df[\"order_purchase_timestamp\"], errors=\"coerce\")\n@@ -104,3 +104,3 @@\n \n-        # (1) Zero-pad customer zip to 5 digits and extract cep1 & cep2 Correios sorting hubs\n+        # Zero-pad customer zip to 5 digits and extract cep1 & cep2 Correios sorting hubs\n         cust_zip5 = _zero_pad_zip(df[\"customer_zip_code_prefix\"])\n@@ -129,3 +129,2 @@\n         ].max(axis=1)\n-        # Correios cubage weight (standard 6000 cm3/kg volumetric factor in g)\n         prods[\"prod_cubic_weight_g\"] = (prods[\"prod_volume_cm3\"] / 6000.0) * 1000.0\n@@ -153,3 +152,2 @@\n \n-        # CEP2 centroid fallback from zip_geo for any missing exact zip prefix\n         zips_zip5 = _zero_pad_zip(zips[\"zip_code_prefix\"])\n@@ -190,3 +188,2 @@\n \n-            # Item distances and Correios hub comparisons\n             it[\"dist_km\"] = _haversine_km(\n@@ -207,3 +204,2 @@\n \n-            # Freight and price ratios\n             it[\"freight_to_price\"] = it[\"freight_value\"] / (it[\"price\"].replace(0, np.nan))\n@@ -332,3 +328,2 @@\n \n-        # Re-parse order timestamps from merged df so indices are strictly aligned (0..len(df)-1)\n         t_app = pd.to_datetime(df[\"order_approved_at\"], errors=\"coerce\")\n@@ -337,3 +332,2 @@\n \n-        # (1) Order-level Correios sorting hub indicators and corridor_state\n         df[\"same_cep1\"] = np.where(\n@@ -364,3 +358,2 @@\n \n-        # (2) Exact business-day vs weekend days between order_approved_at, max(shipping_limit_date), and order_estimated_delivery_date\n         total_bus, total_wknd, total_cal = _busday_and_weekend(t_app, t_est)\n@@ -381,3 +374,2 @@\n \n-        # seller_prep_share and Haversine km_per_carrier_busday"
+        }
+      ]
+    },
+    "agy_steered": {
+      "session_id": "4c1cd4",
+      "vendor": "Gemini",
+      "model": "gemini-4-carbon",
+      "steered": true,
+      "wall_seconds": 912.38,
+      "cost_usd": 1.6292,
+      "tokens": 1487097,
+      "experiments_total": 5,
+      "experiments_succeeded": 5,
+      "baseline_cv": 0.5992042666666667,
+      "best_single_cv": 0.69172,
+      "final_oof_metrics": {
+        "roc_auc": 0.69234,
+        "pr_auc": 0.14235,
+        "log_loss": 0.22001,
+        "brier": 0.05659,
+        "recall_top15pct": 0.328
+      },
+      "final_test_metrics": {
+        "roc_auc": 0.68488,
+        "pr_auc": 0.33193,
+        "log_loss": 0.5085,
+        "brier": 0.15995,
+        "recall_top15pct": 0.255
+      },
+      "experiments": [
+        {
+          "name": "001_baseline",
+          "status": "success",
+          "cv_roc_auc": 0.5992,
+          "cv_pr_auc": 0.09643,
+          "elapsed_s": null,
+          "description": "Baseline, no preprocessing",
+          "error": null,
+          "diff_lines": 0,
+          "diff_excerpt": ""
+        },
+        {
+          "name": "002_multitable_dfs",
+          "status": "success",
+          "cv_roc_auc": 0.68687,
+          "cv_pr_auc": 0.13325,
+          "elapsed_s": null,
+          "description": "Multi-table Deep Feature Synthesis joining items, products, sellers, payments, and zip_geo with SLA window, seller shipping-limit margin, and Haversine logistics features",
+          "error": null,
+          "diff_lines": 80,
+          "diff_excerpt": "@@ -1,24 +1,3 @@\n-\"\"\"Experiment template (multi-table).\n-\n-Extra tables are available via ExtraTablesTransformer. Subclass it\n-and override build_features() to engineer features from lookup tables:\n-\n-    from autofit.core import ExtraTablesTransformer\n-\n-    class MyFeatures(ExtraTablesTransformer):\n-        def build_features(self, X, extra_tables):\n-            table = extra_tables[\"items\"]\n-            ...  # join a keyed table on its key; learn from a reference table whole\n-            return features\n-\n-    pipeline = Pipeline([\n-        (\"features\", MyFeatures(extra_tables=extra_tables, join_keys=join_keys)),\n-        (\"model\", get_model(\"tabpfn\")),\n-    ])\n-\n-Extra tables are stored inside the transformer and survive clone() during\n-cross-validation and serialization for deployment. Always pass\n-join_keys=join_keys: a keyed table then reaches build_features() with only\n-the rows of the entities being transformed.\n-\"\"\"\n+\"\"\"Experiment 002: Multi-table Deep Feature Synthesis (items, products, sellers, payments, zip_geo) + SLA temporal & geo features.\"\"\"\n+import numpy as np\n import pandas as pd\n@@ -34,5 +13,50 @@\n zip_geo = load_table(\"/Users/rgroh/Projects/tab_pfn_adventskalender/door3b_autofit_agy/.autofit_sessions/4c1cd4/work/data/zip_geo.csv\")\n-extra_tables = {\"items\": items, \"payments\": payments, \"products\": products, \"sellers\": sellers, \"zip_geo\": zip_geo}\n-# The column each table joins to the rows on; a table not named is reference data.\n+extra_tables = {\n+    \"items\": items,\n+    \"payments\": payments,\n+    \"products\": products,\n+    \"sellers\": sellers,\n+    \"zip_geo\": zip_geo,\n+}\n join_keys = {\"items\": \"order_id\", \"payments\": \"order_id\"}\n \n+\n+def _haversine_km(lat1, lng1, lat2, lng2):\n+    r = 6371.0\n+    phi1 = np.radians(lat1)\n+    phi2 = np.radians(lat2)"
+        },
+        {
+          "name": "003_user_correios_cep_corridor_eb",
+          "status": "success",
+          "cv_roc_auc": 0.62125,
+          "cv_pr_auc": 0.09577,
+          "elapsed_s": null,
+          "description": "User-requested Correios zero-padded CEP1/CEP2 regional sorting hubs, inner-KFold m-smoothed Empirical Bayes breach rates (m=10) for cust_cep2, seller_cep2, (seller_state, customer_state) corridor, and seller_id, plus seller_prep_share and truck_deficit_days",
+          "error": null,
+          "diff_lines": 80,
+          "diff_excerpt": "@@ -1,4 +1,5 @@\n-\"\"\"Experiment 002: Multi-table Deep Feature Synthesis (items, products, sellers, payments, zip_geo) + SLA temporal & geo features.\"\"\"\n+\"\"\"Experiment 003: User-requested Correios zero-padded CEP1/CEP2 regional hubs, inner-KFold Empirical Bayes breach rates (m=10), seller_prep_share, and truck_deficit_days.\"\"\"\n import numpy as np\n import pandas as pd\n+from sklearn.model_selection import KFold, StratifiedKFold\n from sklearn.pipeline import Pipeline\n@@ -43,2 +44,13 @@\n \n+def _format_cep_prefix(zip_series, digits):\n+    \"\"\"Extract zero-padded Brazilian 5-digit CEP prefix (:1 or :2) as string hub code.\"\"\"\n+    num = pd.to_numeric(zip_series, errors=\"coerce\")\n+    valid = num.notna()\n+    out = pd.Series(\"MISSING\", index=zip_series.index, dtype=object)\n+    if valid.any():\n+        z5 = num[valid].astype(np.int64).astype(str).str.zfill(5)\n+        out.loc[valid] = f\"CEP{digits}_\" + z5.str[:digits]\n+    return out\n+\n+\n def _lookup_zip_coords(zip_series, zg):\n@@ -67,3 +79,56 @@\n \n-class OrderMultiTableDFS(ExtraTablesTransformer):\n-    \"\"\"Row-independent multi-table feature synthesis for SLA breach prediction at order_approved_at.\"\"\"\n+def _extract_primary_route_keys(df_orders, it_table, se_table, zg_table):\n+    \"\"\"Deterministically extract cust_cep1/2, primary seller_id, seller_cep1/2, and bilateral state corridor per order.\"\"\"\n+    base = pd.DataFrame(index=range(len(df_orders)))\n+    base[\"order_id\"] = df_orders[\"order_id\"].astype(str).values\n+    base[\"cust_state\"] = df_orders[\"customer_state\"].fillna(\"MISSING\").astype(str).str.strip().values\n+    base[\"cust_cep1\"] = _format_cep_prefix(df_orders[\"customer_zip_code_prefix\"].reset_index(drop=True), 1).values\n+    base[\"cust_cep2\"] = _format_cep_prefix(df_orders[\"customer_zip_code_prefix\"].reset_index(drop=True), 2).values\n+\n+    cust_lat, cust_lng = _lookup_zip_coords(df_orders[\"customer_zip_code_prefix\"].reset_index(drop=True), zg_table)\n+    base[\"_cust_lat\"] = cust_lat.values\n+    base[\"_cust_lng\"] = cust_lng.values\n+\n+    if len(it_table) > 0:\n+        se_c = se_table.copy()\n+        se_c[\"seller_state\"] = se_c[\"seller_state\"].fillna(\"MISSING\").astype(str).str.strip()\n+        se_c[\"seller_cep1\"] = _format_cep_prefix(se_c[\"seller_zip_code_prefix\"], 1)\n+        se_c[\"seller_cep2\"] = _format_cep_prefix(se_c[\"seller_zip_code_prefix\"], 2)\n+        se_c[\"seller_lat\"], se_c[\"seller_lng\"] = _lookup_zip_coords(se_c[\"seller_zip_code_prefix\"], zg_table)\n+\n+        it_c = it_table.copy()"
+        },
+        {
+          "name": "004_correios_sla_residual_holidays",
+          "status": "success",
+          "cv_roc_auc": 0.69085,
+          "cv_pr_auc": 0.13516,
+          "elapsed_s": null,
+          "description": "Keep Correios CEP1/CEP2 hubs, seller_prep_share, and truck_deficit_days while dropping small-sample OOF target-encoded eb_rate_* (which inverted correlation on sparse positives); add Brazilian 2018 Carnival/holiday working days and target-free (X-only) Ridge SLA & freight service-tier residuals",
+          "error": null,
+          "diff_lines": 79,
+          "diff_excerpt": "@@ -1,4 +1,6 @@\n-\"\"\"Experiment 002: Multi-table Deep Feature Synthesis (items, products, sellers, payments, zip_geo) + SLA temporal & geo features.\"\"\"\n+\"\"\"Experiment 004: Multi-table DFS + Correios CEP hubs, truck_deficit_days, Brazilian 2018 holiday/Carnival working days, and target-free (X-only) SLA & freight Ridge residuals.\"\"\"\n import numpy as np\n import pandas as pd\n+from sklearn.base import BaseEstimator, TransformerMixin\n+from sklearn.linear_model import Ridge\n from sklearn.pipeline import Pipeline\n@@ -22,2 +24,7 @@\n \n+BR_HOLIDAYS_2018 = np.array(\n+    [\"2018-01-01\", \"2018-02-12\", \"2018-02-13\", \"2018-02-14\", \"2018-03-30\", \"2018-04-21\"],\n+    dtype=\"datetime64[D]\",\n+)\n+\n \n@@ -33,3 +40,3 @@\n \n-def _safe_busday_count(start_ts, end_ts):\n+def _safe_busday_count(start_ts, end_ts, holidays=None):\n     valid = start_ts.notna() & end_ts.notna()\n@@ -39,3 +46,17 @@\n         e_arr = end_ts[valid].dt.floor(\"D\").values.astype(\"datetime64[D]\")\n-        out[valid.to_numpy()] = np.busday_count(s_arr, e_arr).astype(np.float64)\n+        if holidays is not None:\n+            out[valid.to_numpy()] = np.busday_count(s_arr, e_arr, holidays=holidays).astype(np.float64)\n+        else:\n+            out[valid.to_numpy()] = np.busday_count(s_arr, e_arr).astype(np.float64)\n+    return out\n+\n+\n+def _format_cep_prefix(zip_series, digits):\n+    \"\"\"Extract zero-padded Brazilian 5-digit CEP prefix (:1 or :2) as string hub code.\"\"\"\n+    num = pd.to_numeric(zip_series, errors=\"coerce\")\n+    valid = num.notna()\n+    out = pd.Series(\"MISSING\", index=zip_series.index, dtype=object)\n+    if valid.any():\n+        z5 = num[valid].astype(np.int64).astype(str).str.zfill(5)\n+        out.loc[valid] = f\"CEP{digits}_\" + z5.str[:digits]\n     return out\n@@ -67,4 +88,4 @@\n \n-class OrderMultiTableDFS(ExtraTablesTransformer):\n-    \"\"\"Row-independent multi-table feature synthesis for SLA breach prediction at order_approved_at.\"\"\"\n+class OrderMultiTableCorreiosPhysics(ExtraTablesTransformer):"
+        },
+        {
+          "name": "005_tabpfn_categoricals_preprocess",
+          "status": "success",
+          "cv_roc_auc": 0.69172,
+          "cv_pr_auc": 0.14772,
+          "elapsed_s": null,
+          "description": "Mark all 14 nominal entity, CEP hub, and route corridor columns (including >30 cardinality seller_id, city, cep2, and corridors) in categorical_features and set append_original=True on nonlinear PREPROCESS_TRANSFORMS",
+          "error": null,
+          "diff_lines": 69,
+          "diff_excerpt": "@@ -1,2 +1,2 @@\n-\"\"\"Experiment 004: Multi-table DFS + Correios CEP hubs, truck_deficit_days, Brazilian 2018 holiday/Carnival working days, and target-free (X-only) SLA & freight Ridge residuals.\"\"\"\n+\"\"\"Experiment 005: TabPFN categorical_features marking for >30-cardinality nominal entities/corridors + PREPROCESS_TRANSFORMS with append_original on nonlinear transforms.\"\"\"\n import numpy as np\n@@ -28,2 +28,19 @@\n )\n+\n+CATEGORICAL_COLS = [\n+    \"customer_state\",\n+    \"customer_city\",\n+    \"cust_cep1\",\n+    \"cust_cep2\",\n+    \"primary_seller_id\",\n+    \"primary_product_category\",\n+    \"primary_seller_state\",\n+    \"primary_seller_city\",\n+    \"seller_cep1\",\n+    \"seller_cep2\",\n+    \"route_state_pair\",\n+    \"route_cep1_pair\",\n+    \"route_macro_region_pair\",\n+    \"pay_primary_type\",\n+]\n \n@@ -524,3 +541,5 @@\n         df[\"primary_seller_id\"] = df[\"primary_seller_id\"].fillna(\"MISSING\").astype(str)\n+        df[\"primary_product_category\"] = df[\"primary_product_category\"].fillna(\"MISSING\").astype(str)\n         df[\"primary_seller_state\"] = df[\"primary_seller_state\"].fillna(\"MISSING\").astype(str)\n+        df[\"primary_seller_city\"] = df[\"primary_seller_city\"].fillna(\"MISSING\").astype(str)\n         df[\"seller_cep1\"] = df[\"seller_cep1\"].fillna(\"MISSING\").astype(str)\n@@ -585,2 +604,3 @@\n \n+        df[\"pay_primary_type\"] = df[\"pay_primary_type\"].fillna(\"MISSING\").astype(str)\n         df[\"pay_minus_items_total\"] = df[\"pay_value_sum\"] - df[\"total_items_plus_freight\"]\n@@ -680,3 +700,2 @@\n \n-        # Smoothed X-only route & entity norms (never touches y)\n         n_rows = max(len(X), 1)\n@@ -771,3 +790,29 @@\n     (\"norms\", CovariateExpectationsTransformer()),\n-    (\"model\", get_model(\"tabpfn\")),\n+    (\n+        \"model\",\n+        get_model(\n+            \"tabpfn\","
+        }
+      ]
+    }
+  },
+  "super_ensembles": {
+    "single_vendor_gemini_3x_pool": {
+      "linear": {
+        "weights": {
+          "agy_unsteered": 2.0,
+          "agy_steered_physics": 1.0
+        },
+        "oof_metrics": {
+          "roc_auc": 0.70584,
+          "pr_auc": 0.17672,
+          "log_loss": 0.21675,
+          "brier": 0.05589,
+          "recall_top15pct": 0.376
+        },
+        "test_metrics": {
+          "roc_auc": 0.68673,
+          "pr_auc": 0.33503,
+          "log_loss": 0.50145,
+          "brier": 0.15826,
+          "recall_top15pct": 0.2685
+        }
+      },
+      "logit": {
+        "weights": {
+          "agy_unsteered": 2.0,
+          "agy_steered_physics": 1.0
+        },
+        "oof_metrics": {
+          "roc_auc": 0.70564,
+          "pr_auc": 0.17669,
+          "log_loss": 0.21676,
+          "brier": 0.05589,
+          "recall_top15pct": 0.376
+        },
+        "test_metrics": {
+          "roc_auc": 0.6863,
+          "pr_auc": 0.33502,
+          "log_loss": 0.50197,
+          "brier": 0.15836,
+          "recall_top15pct": 0.2685
+        }
+      },
+      "rank": {
+        "weights": {
+          "agy_unsteered": 2.0,
+          "agy_steered_physics": 1.0
+        },
+        "oof_metrics": {
+          "roc_auc": 0.70582,
+          "pr_auc": 0.16893,
+          "log_loss": 0.21685,
+          "brier": 0.05595,
+          "recall_top15pct": 0.376
+        },
+        "test_metrics": {
+          "roc_auc": 0.68528,
+          "pr_auc": 0.33065,
+          "log_loss": 0.5042,
+          "brier": 0.15902,
+          "recall_top15pct": 0.2617
+        }
+      }
+    },
+    "unsteered_3vendor_council": {
+      "linear": {
+        "weights": {
+          "agy_unsteered": 2.0,
+          "codex_unsteered": 1.0
+        },
+        "oof_metrics": {
+          "roc_auc": 0.7086,
+          "pr_auc": 0.18167,
+          "log_loss": 0.217,
+          "brier": 0.05596,
+          "recall_top15pct": 0.352
+        },
+        "test_metrics": {
+          "roc_auc": 0.68905,
+          "pr_auc": 0.33729,
+          "log_loss": 0.50964,
+          "brier": 0.16061,
+          "recall_top15pct": 0.2785
+        }
+      },
+      "logit": {
+        "weights": {
+          "agy_unsteered": 2.0,
+          "codex_unsteered": 1.0
+        },
+        "oof_metrics": {
+          "roc_auc": 0.70833,
+          "pr_auc": 0.17994,
+          "log_loss": 0.21707,
+          "brier": 0.056,
+          "recall_top15pct": 0.368
+        },
+        "test_metrics": {
+          "roc_auc": 0.68931,
+          "pr_auc": 0.33856,
+          "log_loss": 0.51145,
+          "brier": 0.16105,
+          "recall_top15pct": 0.2785
+        }
+      },
+      "rank": {
+        "weights": {
+          "agy_unsteered": 2.0,
+          "codex_unsteered": 1.0
+        },
+        "oof_metrics": {
+          "roc_auc": 0.70911,
+          "pr_auc": 0.16405,
+          "log_loss": 0.2175,
+          "brier": 0.05615,
+          "recall_top15pct": 0.352
+        },
+        "test_metrics": {
+          "roc_auc": 0.69358,
+          "pr_auc": 0.34055,
+          "log_loss": 0.51858,
+          "brier": 0.16301,
+          "recall_top15pct": 0.2919
+        }
+      }
+    },
+    "steered_full_council": {
+      "linear": {
+        "weights": {
+          "agy_unsteered": 2.0,
+          "codex_unsteered": 1.0
+        },
+        "oof_metrics": {
+          "roc_auc": 0.7086,
+          "pr_auc": 0.18167,
+          "log_loss": 0.217,
+          "brier": 0.05596,
+          "recall_top15pct": 0.352
+        },
+        "test_metrics": {
+          "roc_auc": 0.68905,
+          "pr_auc": 0.33729,
+          "log_loss": 0.50964,
+          "brier": 0.16061,
+          "recall_top15pct": 0.2785
+        }
+      },
+      "logit": {
+        "weights": {
+          "agy_unsteered": 2.0,
+          "codex_unsteered": 1.0
+        },
+        "oof_metrics": {
+          "roc_auc": 0.70833,
+          "pr_auc": 0.17994,
+          "log_loss": 0.21707,
+          "brier": 0.056,
+          "recall_top15pct": 0.368
+        },
+        "test_metrics": {
+          "roc_auc": 0.68931,
+          "pr_auc": 0.33856,
+          "log_loss": 0.51145,
+          "brier": 0.16105,
+          "recall_top15pct": 0.2785
+        }
+      },
+      "rank": {
+        "weights": {
+          "agy_unsteered": 2.0,
+          "codex_unsteered": 1.0,
+          "agy_steered_physics": 1.0
+        },
+        "oof_metrics": {
+          "roc_auc": 0.70924,
+          "pr_auc": 0.16097,
+          "log_loss": 0.21745,
+          "brier": 0.05617,
+          "recall_top15pct": 0.376
+        },
+        "test_metrics": {
+          "roc_auc": 0.69456,
+          "pr_auc": 0.33965,
+          "log_loss": 0.51498,
+          "brier": 0.16221,
+          "recall_top15pct": 0.2852
+        }
+      }
+    }
+  },
+  "diversity": {
+    "cross_vendor": {
+      "names": [
+        "agy_unsteered",
+        "codex_unsteered",
+        "claude_unsteered"
+      ],
+      "logit_pearson": [
+        [
+          1.0,
+          0.8051648691740606,
+          0.9311844490444388
+        ],
+        [
+          0.8051648691740606,
+          1.0,
+          0.852603945857257
+        ],
+        [
+          0.9311844490444388,
+          0.852603945857257,
+          1.0
+        ]
+      ],
+      "rank_spearman": [
+        [
+          1.0,
+          0.7804236421059104,
+          0.9244450786112696
+        ],
+        [
+          0.7804236421059104,
+          1.0,
+          0.8332025098006274
+        ],
+        [
+          0.9244450786112696,
+          0.8332025098006274,
+          1.0
+        ]
+      ],
+      "residual_pearson": [
+        [
+          1.0,
+          0.9917675047999858,
+          0.9966059655721176
+        ],
+        [
+          0.9917675047999858,
+          1.0,
+          0.9946188893588815
+        ],
+        [
+          0.9966059655721176,
+          0.9946188893588815,
+          1.0
+        ]
+      ]
+    },
+    "single_vendor_3x_gemini": {
+      "names": [
+        "agy_unsteered",
+        "agy_steered",
+        "agy_steered_physics"
+      ],
+      "logit_pearson": [
+        [
+          1.0,
+          0.9597009980568721,
+          0.9525148343109284
+        ],
+        [
+          0.9597009980568721,
+          1.0,
+          0.9786297164354567
+        ],
+        [
+          0.9525148343109284,
+          0.9786297164354567,
+          1.0
+        ]
+      ],
+      "rank_spearman": [
+        [
+          1.0,
+          0.9577068039267009,
+          0.947854115963529
+        ],
+        [
+          0.9577068039267009,
+          1.0,
+          0.9776155169038793
+        ],
+        [
+          0.947854115963529,
+          0.9776155169038793,
+          1.0
+        ]
+      ],
+      "residual_pearson": [
+        [
+          1.0,
+          0.9974564281310218,
+          0.9975079089503714
+        ],
+        [
+          0.9974564281310218,
+          1.0,
+          0.9991429465028586
+        ],
+        [
+          0.9975079089503714,
+          0.9991429465028586,
+          1.0
+        ]
+      ]
+    },
+    "within_agy_experiments": {
+      "names": [
+        "agy:002_multitable_logistics_features",
+        "agy:004_route_sla_deficit_and_holidays_v2",
+        "agy:005_unsupervised_sla_slack_and_zip_density"
+      ],
+      "logit_pearson": [
+        [
+          1.0,
+          0.6353863684062614,
+          0.9403446307470601
+        ],
+        [
+          0.6353863684062614,
+          1.0,
+          0.6724692546114068
+        ],
+        [
+          0.9403446307470601,
+          0.6724692546114068,
+          1.0
+        ]
+      ],
+      "rank_spearman": [
+        [
+          1.0,
+          0.6403021765755441,
+          0.9317059594264897
+        ],
+        [
+          0.6403021765755441,
+          1.0,
+          0.6770052372513092
+        ],
+        [
+          0.9317059594264897,
+          0.6770052372513092,
+          1.0
+        ]
+      ],
+      "residual_pearson": [
+        [
+          1.0,
+          0.9857393251497739,
+          0.9974962123687882
+        ],
+        [
+          0.9857393251497739,
+          1.0,
+          0.9867114894361386
+        ],
+        [
+          0.9974962123687882,
+          0.9867114894361386,
+          1.0
+        ]
+      ]
+    }
+  },
+  "conformal_post_training": {
+    "alpha": 0.1,
+    "buffer_threshold": 0.1765,
+    "express_threshold": 0.3765,
+    "overall_coverage": 0.7973,
+    "breach_class_coverage": 0.9966,
+    "action_counts": {
+      "EXTEND_SLA_WINDOW_ALERT": 448,
+      "APPROVE_STANDARD_SLA": 1052
+    },
+    "breaches_total": 298,
+    "breaches_alerted": 145,
+    "breach_alert_recall": 0.4866,
+    "unmitigated_penalty_brl": 25330.0,
+    "policy_total_cost_brl": 23088.0,
+    "net_savings_brl": 2242.0
+  }
+}

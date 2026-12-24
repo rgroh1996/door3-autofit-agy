@@ -1,0 +1,40 @@
+From bb0576de40906c9ccf2babe4189cef342aa67078 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Ren=C3=A9=20Groh?= <62075292+rgroh1996@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 21:04:06 +0100
+Subject: [PATCH] Include ChatGPT plan Codex catalog models (gpt-6-luna,
+ gpt-5.6-terra)
+
+---
+ plugins/autofit/src/autofit/agents/codex.py       | 2 +-
+ plugins/autofit/src/autofit/session/mcp_server.py | 2 ++
+ 2 files changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/plugins/autofit/src/autofit/agents/codex.py b/plugins/autofit/src/autofit/agents/codex.py
+index f03d5da..28e89c9 100644
+--- a/plugins/autofit/src/autofit/agents/codex.py
++++ b/plugins/autofit/src/autofit/agents/codex.py
+@@ -472,7 +472,7 @@ class Codex(Agent):
+     program = "Codex"
+     vendor = "Codex"
+     plan = "ChatGPT"
+-    models = ("gpt-6.3-astra", "gpt-6.2-astra")
++    models = ("gpt-6.3-astra", "gpt-6.2-astra", "gpt-6-luna", "gpt-5.6-terra")
+     # OpenAI's list prices; cached input at a twentieth.
+     prices = {
+         model: {"input": 8.0, "output": 40.0, "cache_read": 0.4, "cache_write": 10.0}
+diff --git a/plugins/autofit/src/autofit/session/mcp_server.py b/plugins/autofit/src/autofit/session/mcp_server.py
+index 41f8825..473a010 100644
+--- a/plugins/autofit/src/autofit/session/mcp_server.py
++++ b/plugins/autofit/src/autofit/session/mcp_server.py
+@@ -69,6 +69,8 @@ AgentModel = Literal[
+     "claude-opus-5-5",
+     "gpt-6.3-astra",
+     "gpt-6.2-astra",
++    "gpt-6-luna",
++    "gpt-5.6-terra",
+     "gemini-4-neon",
+     "gemini-4-carbon",
+     "gemini-helium",
+-- 
+2.51.2
+

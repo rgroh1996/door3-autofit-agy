@@ -1,0 +1,15 @@
+.DS_Store
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.env
+*.env
+data/raw_olist/
+.autofit_sessions/
+.autofit_smoke/
+upstream/autofit/.git_upstream_backup/
+upstream/autofit/.pytest_cache/
+upstream/autofit/.ruff_cache/
+reports/autofit-live-*.html

@@ -1,0 +1,15 @@
+{
+  "name": "priorlabs",
+  "description": "Autofit by Prior Labs, for Claude Code.",
+  "owner": {
+    "name": "Prior Labs"
+  },
+  "plugins": [
+    {
+      "name": "autofit",
+      "source": "./plugins/autofit",
+      "description": "A data science agent for better predictions with TabPFN, the tabular foundation model, with guardrails on every experiment and a ready pipeline at the end.",
+      "license": "Apache-2.0"
+    }
+  ]
+}

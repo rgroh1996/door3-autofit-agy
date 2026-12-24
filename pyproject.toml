@@ -1,0 +1,47 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "autofit-agy"
+version = "0.1.0"
+description = "Autofit x Antigravity/Gemini & The Cross-LLM Council of Grandmasters (Door 03)"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.11,<3.14"
+authors = [{ name = "René Groh" }]
+dependencies = [
+    "autofit",
+    "fastapi>=0.115",
+    "uvicorn>=0.32",
+    "matplotlib>=3.9",
+    "scipy>=1.13",
+    "numpy>=1.26",
+    "pandas>=2.1",
+    "scikit-learn>=1.4",
+    "httpx>=0.28",
+    "pillow>=10.4",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3",
+    "pytest-timeout>=2.3",
+    "ruff>=0.8",
+    "jupyter>=1.1",
+    "nbconvert>=7.16",
+    "ipykernel>=6.29",
+]
+
+[project.scripts]
+autofit-studio = "autofit_agy.studio.app:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/autofit_agy"]
+
+[tool.uv.sources]
+autofit = { path = "upstream/autofit/plugins/autofit", editable = true }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

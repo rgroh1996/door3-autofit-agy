@@ -1,0 +1,79 @@
+{
+  "sessions": {
+    "agy_unsteered": {
+      "tag": "agy_unsteered",
+      "session_id": "fecbae",
+      "model": "gemini-4-carbon",
+      "effort": "low",
+      "max_iterations": 5,
+      "steered": false,
+      "wall_seconds": 401.78,
+      "state": "fitted",
+      "experiments_done": 5,
+      "baseline_score": 0.5992042666666667,
+      "best_score": null,
+      "ensemble_score": 0.7050069333333333,
+      "report": "reports/autofit-report-fecbae.html"
+    },
+    "agy_steered": {
+      "tag": "agy_steered",
+      "session_id": "4c1cd4",
+      "model": "gemini-4-carbon",
+      "effort": "low",
+      "max_iterations": 5,
+      "steered": true,
+      "wall_seconds": 912.38,
+      "state": "fitted",
+      "experiments_done": 5,
+      "baseline_score": 0.5992042666666667,
+      "best_score": null,
+      "ensemble_score": 0.6923434666666666,
+      "report": "reports/autofit-report-4c1cd4.html"
+    },
+    "agy_steered_physics": {
+      "tag": "agy_steered_physics",
+      "session_id": "6edf58",
+      "model": "gemini-4-carbon",
+      "effort": "low",
+      "max_iterations": 5,
+      "steered": true,
+      "wall_seconds": 372.33,
+      "state": "fitted",
+      "experiments_done": 5,
+      "baseline_score": 0.5992042666666667,
+      "best_score": null,
+      "ensemble_score": 0.7021909333333333,
+      "report": "reports/autofit-report-6edf58.html"
+    },
+    "codex_unsteered": {
+      "tag": "codex_unsteered",
+      "session_id": "1e2b5c",
+      "model": "gpt-6-luna",
+      "effort": "medium",
+      "max_iterations": 5,
+      "steered": false,
+      "wall_seconds": 121.74,
+      "state": "fitted",
+      "experiments_done": 5,
+      "baseline_score": 0.5992042666666667,
+      "best_score": null,
+      "ensemble_score": 0.6939434666666668,
+      "report": "reports/autofit-report-1e2b5c.html"
+    },
+    "claude_unsteered": {
+      "tag": "claude_unsteered",
+      "session_id": "51f557",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "max_iterations": 2,
+      "steered": false,
+      "wall_seconds": 54.4,
+      "state": "fitted",
+      "experiments_done": 2,
+      "baseline_score": 0.5992042666666667,
+      "best_score": 0.6871338666666665,
+      "ensemble_score": 0.6871338666666665,
+      "report": "reports/autofit-report-51f557.html"
+    }
+  }
+}

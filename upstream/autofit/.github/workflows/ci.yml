@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# The Python project is the plugin folder; uv commands run from the repository root,
+# where tests/ and qa/ are. Every uv command fails when uv.lock is out of date
+# instead of re-locking.
+env:
+  UV_PROJECT: plugins/autofit
+  UV_LOCKED: 1
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          # The newest uv this action has a checksum for; `latest` may have none.
+          version: latest-known
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+
+  # The oldest and newest Python that plugins/autofit/pyproject.toml allows, on Linux and on
+  # macOS, whose BSD tools (cksum, find, sed) the shell hooks also run on.
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python: ["3.11", "3.13"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: latest-known
+          # Sets UV_PYTHON, which takes precedence over .python-version.
+          python-version: ${{ matrix.python }}
+      - run: uv run pytest -n 4 tests --durations 20
+
+  # Security audit of the workflows; the token lets it check that pinned SHAs
+  # belong to their action's repository.
+  zizmor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: latest-known
+      - run: uv run --only-group zizmor zizmor .github
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # The marketplace, the plugin's manifests and its UI module
+  # (plugins/autofit/hooks/register.ts), tested with
+  # Claude Code's own runner. Neither needs a login.
+  plugin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The version README.md says Autofit is tested with.
+      - run: npm install --global @anthropic-ai/claude-code@2.1.354 # zizmor: ignore[adhoc-packages] exact version, and this job has no secrets
+      - run: claude plugin validate .
+      - run: claude plugin validate plugins/autofit
+      - run: sh tests/mod/run.sh

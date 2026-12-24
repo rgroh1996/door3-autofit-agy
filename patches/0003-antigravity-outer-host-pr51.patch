@@ -1,0 +1,52 @@
+From eba71409206727ae50bdb95e04af4bc6d0c75ecc Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Ren=C3=A9=20Groh?= <62075292+rgroh1996@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 20:30:28 +0100
+Subject: [PATCH] Add Antigravity outer plugin host on top of PR #51
+
+---
+ plugins/autofit/skills/autofit/hosts/antigravity.md |  9 +++++++++
+ plugins/autofit/src/autofit/caller.py               | 12 +++++++++++-
+ 2 files changed, 20 insertions(+), 1 deletion(-)
+ create mode 100644 plugins/autofit/skills/autofit/hosts/antigravity.md
+
+diff --git a/plugins/autofit/skills/autofit/hosts/antigravity.md b/plugins/autofit/skills/autofit/hosts/antigravity.md
+new file mode 100644
+index 0000000..092a996
+--- /dev/null
++++ b/plugins/autofit/skills/autofit/hosts/antigravity.md
+@@ -0,0 +1,9 @@
++# Antigravity Host Notes
++
++Ask the user structured framing choices with `ask_question` before calling
++`start_session`. Pass every CSV path to the MCP tools as an absolute path.
++
++Follow running sessions inside the turn with `wait_for_session` (`timeout_s=120`),
++share the live HTML report path in backticks, and launch `autofit-studio` when the
++user wants side-by-side multi-agent comparison or live `/predict` and `/decision`
++serving.
+diff --git a/plugins/autofit/src/autofit/caller.py b/plugins/autofit/src/autofit/caller.py
+index fede636..49f96b6 100644
+--- a/plugins/autofit/src/autofit/caller.py
++++ b/plugins/autofit/src/autofit/caller.py
+@@ -73,7 +73,17 @@ CODEX = PluginHost(
+     starts_in_project=False,
+     claude_conversation=False,
+ )
+-_HOSTS = {host.name: host for host in (CLAUDE_CODE, CODEX)}
++ANTIGRAVITY = PluginHost(
++    name="antigravity",
++    program="Antigravity",
++    agent="antigravity",
++    sign_in="by asking Antigravity to sign you in",
++    sign_in_again="ask Antigravity to sign you in again",
++    command="autofit",
++    starts_in_project=True,
++    claude_conversation=False,
++)
++_HOSTS = {host.name: host for host in (CLAUDE_CODE, CODEX, ANTIGRAVITY)}
+ 
+ _folder: contextvars.ContextVar[Path | None] = contextvars.ContextVar(
+     "caller_folder", default=None
+-- 
+2.51.2
+

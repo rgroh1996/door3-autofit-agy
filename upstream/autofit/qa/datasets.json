@@ -1,0 +1,19 @@
+{
+  "titanic": {
+    "url": "https://raw.githubusercontent.com/datasciencedojo/datasets/f0ccab6a7ceafdff780052166fb6fab3311398eb/titanic.csv",
+    "sha256": "4a437fde05fe5264e1701a7387ac6fb75393772ba38bb2c9c566405af5af4bd7",
+    "file": "titanic.csv",
+    "holdout": 0.2,
+    "about": "891 passengers, classification (Survived); PassengerId is a row id, Name is near-unique, Cabin is mostly missing."
+  },
+  "chess": {
+    "url": "https://raw.githubusercontent.com/rfordatascience/tidytuesday/2924e9bf9afe3a16e1903740e5e54d5bc0864a42/data/2024/2024-10-01/chess.csv",
+    "sha256": "3d2b0f197462074259aca0ba2e9435cf0a74641ff34944c90f34ba476b91e4c7",
+    "file": "chess.csv",
+    "about": "20,058 Lichess games (Kaggle datasnaek/chess), classification (winner). 945 rows reuse a game_id (813 ids), 429 rows are exact copies; moves, turns, victory_status and end_time are known only after the game."
+  },
+  "churn-orders": {
+    "generate": "churn_orders",
+    "about": "Synthetic customer churn (qa/synthetic.py): 2,000 customers to train on, 500 labeled holdout, 300 new; lookup tables orders.csv and support-tickets.csv. Churn follows the order history and tickets; orders after 2026-06-30 are the outcome itself."
+  }
+}
