@@ -5,7 +5,7 @@ Notebook: **[`demo.ipynb`](demo.ipynb)** · Session reports: **[`reports/`](repo
 
 ![Architecture](docs/architecture.png)
 
-## What We Built
+## What Was Built
 
 * **Antigravity/Gemini Port ([`antigravity.py`](upstream/autofit/plugins/autofit/src/autofit/agents/antigravity.py), [patch #1](patches/0001-antigravity-agent-main.patch)):** Stdlib-only `agy` backend alongside `claude.py` and `codex.py` (`autofit doctor`, `live_cost=True`, `SIGINT` + `--conversation` resume, offline stub tests).
 * **Cross-LLM Ensembling + Rank Pooling ([patch #2](patches/0002-ensemble-pooling-spaces.patch), [patch #4](patches/0004-codex-chatgpt-catalog-models.patch)):** Evaluates `Gemini 4`, `Codex`, and `Claude` head-to-head on identical folds with frozen `TabPFN-4`, adds `logit` and `rank` OOF selection to `core/ensemble.py`, and unlocks ChatGPT-plan Codex models (`gpt-6-luna`).
